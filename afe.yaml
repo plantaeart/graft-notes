@@ -1,0 +1,38 @@
+# Graft with a UI part: what users see (branding, modules, optionally other Grafts). Edit it, then run `afe check` here.
+# `afe`: the AFE version this Graft runs. `id`: lowercase-kebab, the source of this Graft's modules (`<id>/<module>`).
+afe: 0.57.0
+id: graft-notes
+title: Notes
+logo: assets/logo.svg
+# AFE-level settings of this deployment (only the default Graft's apply):
+# approval: ask # ask (with "Allow for this session") | yolo (never ask)
+# assisted: false # true: new chats are guided, the assistant only answers with questions to click
+# cards: # prompt buttons on the home screen
+#   - title: Do the main thing
+#     prompt: Explain what you can do in this project.
+# Optional: other Grafts (often capability-only repos, no afe.yaml) this Graft makes available to its users; a chat loads them on demand. People can also add their own on the Grafts page; only the default Graft's `include:` is used.
+include: []
+#   - id: my-graft
+#     label: My Graft # name in the Grafts page (default: the folder or repository name)
+#     path: ../my-graft # relative to this folder (in a compose deploy: an absolute path under AFE_GRAFTS_DIR instead); or `git: <url>` (+ `ref`, `update: pinned|auto`)
+#     pvc: my-graft-claim # Kubernetes workers only: the existing claim (read-only, many readers) that holds a `path:` folder
+# version: 1.2.0 # shown in Settings (default: `git describe` of this folder)
+# description: One line about this Graft, shown when it is installed and listed.
+# logo: assets/logo.svg # sidebar image (svg, png, webp, jpg), relative to this folder
+# icon: assets/favicon.ico # browser tab icon, shown once signed in (default: logo, then the AFE icon); only the default Graft's
+# auth: none # login mode: none | accounts | oidc | ./auth/x.ts (a plugin of this folder); AFE_AUTH in the environment must equal it or be unset (in a compose deploy, `.env` is used when AFE_AUTH is set there, and AFE then refuses to start if it differs); see AFE's docs/auth.md
+# Turn AFE's own modules on or off (users can change it in Settings › Modules):
+# builtins:
+#   outputs: false
+# This Graft's modules (components in ui/components/<name>.svelte; see the afe-modules skill):
+modules:
+  - id: notes
+    label: { en: Notes, fr: Notes }
+    icon: file-text
+    description:
+      en: Take, group, tag and search notes, kept in your AFE data or as Markdown files in a folder you choose
+      fr: Prenez, groupez, étiquetez et cherchez des notes, gardées dans vos données AFE ou en fichiers Markdown dans un dossier de votre choix
+    sidebar: notes-page # the Notes page
+    quick-tools: notes-new # the New note form on the home screen
+# Installed as an add-on (not the default Graft), only `modules:` and `description:` count; the other keys are ignored with a warning.
+# npm packages for the components: add package.json and commit its bun.lock (installed with scripts off; all files must stay inside this folder).

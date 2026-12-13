@@ -1,0 +1,18 @@
+{
+	"compilerOptions": {
+		"target": "esnext",
+		"lib": ["esnext", "dom"],
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"strict": true,
+		"erasableSyntaxOnly": true,
+		"verbatimModuleSyntax": true,
+		"noUncheckedIndexedAccess": false,
+		"skipLibCheck": true,
+		"types": ["node"],
+		"paths": { "$afe": ["./.afe/afe.ts"] }
+	},
+	"include": ["core", "scripts", "tests/support", "tests/e2e", "tests/fixtures", "playwright.config.ts"]
+}

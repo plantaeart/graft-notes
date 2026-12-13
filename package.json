@@ -1,0 +1,22 @@
+{
+	"name": "graft-notes",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test:unit": "node --test core/*.test.ts",
+		"test:cmp": "vitest --run",
+		"test:e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@playwright/test": "1.64.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.3",
+		"@testing-library/svelte": "^5.4.2",
+		"@testing-library/user-event": "^14.6.15",
+		"@types/node": "26.6.12",
+		"jsdom": "^31.3.0",
+		"svelte": "5.60.2",
+		"typescript": "6.0.3",
+		"vite": "8.4.2",
+		"vitest": "5.1.2"
+	}
+}

@@ -18,8 +18,12 @@ export async function readSettings(data: Data): Promise<Settings> {
 
 export const writeSettings = (data: Data, settings: Settings): Promise<void> => data.put(COLLECTION.Settings, KEY, settings);
 
-/** The folders Notes may write in; `files` is offered only when there is one. */
-export const writableRoots = (roots: readonly Root[]): Root[] => roots.filter((r) => r.mode === 'read-write');
+/** AFE's private folder of this Graft: always there, so a folder the user granted comes before it. */
+const OWN = 'own';
+
+/** The folders Notes may write in, the user's own first; `files` is offered only when there is one. */
+export const writableRoots = (roots: readonly Root[]): Root[] =>
+	roots.filter((r) => r.mode === 'read-write').sort((a, b) => Number(a.id === OWN) - Number(b.id === OWN));
 
 /** The store to use: the chosen one, or the database when the chosen folder is no longer granted read-write. */
 export function resolveSettings(settings: Settings, roots: readonly Root[]): { settings: Settings; fellBack: boolean } {

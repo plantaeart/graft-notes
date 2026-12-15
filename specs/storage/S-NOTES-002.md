@@ -15,6 +15,7 @@ tests:
   - T-NOTES-UNIT-006
   - T-NOTES-UNIT-007
   - T-NOTES-UNIT-008
+  - T-NOTES-UNIT-010
   - T-NOTES-CMP-003
   - T-NOTES-E2E-002
 ---
@@ -25,7 +26,7 @@ The user chooses where Notes keeps its data. The user database works on a hosted
 
 ## Rules
 
-- R1 The selected store shall be `database` by default; selecting `files` shall be offered only when `afe.files.roots()` returns at least one read-write grant.
+- R1 The selected store shall be `database` by default; selecting `files` shall be offered only when `afe.files.roots()` returns at least one read-write root (AFE's private folder of the Graft, `own`, always is one; a folder the user granted under Folders… is another).
 - R2 The database store shall keep notes in collection `notes`, groups in `groups` and tags in `tags`, through `afe.data`; no other Graft's collections are named or read.
 - R3 The files store shall keep one UTF-8 Markdown file per note, named `<slug>-<id>.md`; YAML frontmatter contains `id`, `title`, `group`, `tags`, `createdAt` and `updatedAt`, and the Markdown body follows it.
 - R4 A group shall be represented in file mode by the frontmatter group name; the user may move a file inside the granted tree without changing the note id, and the store shall find it on the next list.
@@ -44,7 +45,8 @@ The user chooses where Notes keeps its data. The user database works on a hosted
 - A2 (R3) Given hostile titles and ids, Then file names contain only a safe slug plus the id and never `..` or a path separator. [T-NOTES-UNIT-006]
 - A3 (R5, I1) Given 10 notes and a failure on write 7, When stores are switched, Then the old store stays active, writes 1-6 are rolled back, and all 10 source notes still exist. [T-NOTES-UNIT-007]
 - A4 (R2, R6) Given the active database store, When the module and the agent each create a note, Then each is visible to the other through the same collections. [T-NOTES-UNIT-008]
-- A5 (R1, R5) Given no granted read-write folder, Then the files option is hidden; Given one, a move preview shows counts and keeps the old selection while the user has not confirmed. [T-NOTES-CMP-003]
+- A7 (R1) Given the roots `own`, a read-only one and a granted vault, Then the writable folders are the vault then `own`, so the vault is the default folder. [T-NOTES-UNIT-010]
+- A5 (R1, R5) Given no read-write root, Then the files option is hidden; Given one, a move preview shows counts and keeps the old selection while the user has not confirmed. [T-NOTES-CMP-003]
 - A6 (R1, R5, R6, R7) On AFE, When the user writes a note in database mode, moves to files, reloads, edits it in files mode and asks the agent to list it, Then the note is complete and the agent sees the active store. [T-NOTES-E2E-002]
 
 ## Decisions

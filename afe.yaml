@@ -36,3 +36,10 @@ modules:
     quick-tools: notes-new # the New note form on the home screen
 # Installed as an add-on (not the default Graft), only `modules:` and `description:` count; the other keys are ignored with a warning.
 # npm packages for the components: add package.json and commit its bun.lock (installed with scripts off; all files must stay inside this folder).
+
+# Notes can be kept as Markdown files in the Graft's own folder (no setup; the user can fetch, drop and delete files from the Files… window), or in a folder of the user's own, granted under Folders….
+files:
+  own:
+    user: [download, upload, delete]
+  ask:
+    - { label: Notes folder, mode: read-write }

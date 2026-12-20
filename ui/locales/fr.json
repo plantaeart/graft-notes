@@ -22,6 +22,8 @@
 		"filter": { "group": "Filtrer par groupe", "tag": "Filtrer par étiquette", "all": "Tout" },
 		"sort": { "label": "Trier par", "updated": "Dernière modification", "created": "Création", "title": "Titre" },
 		"editor": {
+			"newTag": "Nouvelle étiquette",
+			"tagsPlaceholder": "Choisir des étiquettes",
 			"create": "Nouvelle note",
 			"edit": "Modifier la note",
 			"none": "Choisissez une note, ou créez-en une nouvelle.",
@@ -37,6 +39,15 @@
 			"unsaved": "Modifications non enregistrées"
 		},
 		"groups": {
+			"defaultName": "Nouveau groupe",
+			"newLine": "+ Nouveau groupe",
+			"nameLabel": "Nom du groupe",
+			"createShort": "Créer",
+			"created": "Groupe créé",
+			"list": "Groupes",
+			"deleteNamed": "Supprimer le groupe {name}",
+			"count": "{count} notes",
+			"none": "Aucun groupe pour le moment.",
 			"manage": "Gérer les groupes",
 			"newName": "Nouveau groupe",
 			"create": "Créer le groupe",
@@ -48,7 +59,7 @@
 			"deleteChoose": "Ce groupe contient {count} notes. Choisissez ce qu’elles deviennent.",
 			"deleteChoice": "Ce que deviennent les notes",
 			"toUngrouped": "Les déplacer vers Sans groupe",
-			"deleteNotes": "Supprimer les notes",
+			"deleteNotes": "Mettre les notes à la corbeille",
 			"deleteEmpty": "Le groupe ne contient aucune note."
 		},
 		"tags": {
@@ -65,6 +76,7 @@
 		"mirror": {"failed": "La note est enregistrée, mais sa copie Markdown n'a pas pu être écrite : {error}", "missing": "{count} copies Markdown manquent ou sont périmées.", "rebuild": "Reconstruire les copies", "rebuilt": "{count} copies écrites"},
 		"trash": {"show": "Corbeille ({count})", "back": "Retour aux notes", "list": "Corbeille", "empty": "La corbeille est vide.", "moved": "Déplacée dans la corbeille", "restore": "Restaurer", "deleteForever": "Supprimer définitivement", "emptyAll": "Vider la corbeille", "purgeTitle": "Supprimer définitivement ?", "purgeBody": "{count} notes seront supprimées pour de bon, avec leurs fichiers. C'est irréversible."},
 		"transfer": {"to": "Autre emplacement", "copy": "Copier vers", "move": "Déplacer vers", "copied": "Note copiée", "moved": "Note déplacée"},
+		"columns": {"notes": "Notes", "note": "Note", "notesLabel": "Liste des notes", "noteLabel": "Éditeur de note"},
 		"problems": {
 			"title": "{count} fichiers n’ont pas pu être utilisés",
 			"frontmatter": "l’en-tête en haut n’est pas valide",

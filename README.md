@@ -4,7 +4,7 @@ Notes for [Agent-For-Everyone](https://github.com/plantaeart/agent-for-everyone)
 
 ## What it does
 
-- **Notes page** and a **New note** Quick tool: Markdown notes with groups, tags, search, sort, duplicate, and a **trash** (a delete is undone with Restore; removing for good asks first).
+- **Notes page** (two titled columns, the notes listed as foldable rows per group) and a **New note** Quick tool: Markdown notes with groups, tags, search, sort, duplicate, and a **trash**. A group is made from Manage groups, the New group button, or the "+ New group" line of a note's group field; saved tags are picked from a list and new ones typed (a delete is undone with Restore; removing for good asks first).
 - **Places**: a note lives in the **private place** (AFE's own folder for this Graft, nothing to set up) or in a **folder you grant** (Grafts page, this Graft's menu, Folders…, read and write). A switcher appears once you grant one. Copy or move a note from one place to another.
 - **Your notes are always plain files**: every private note also has a Markdown copy (`notes/`, and `trash/` for the trashed ones) you can fetch from the Graft's menu, Files…. In a granted folder the Markdown files *are* the notes: edit them in any other tool and the page follows.
 - **Agent skills**: `notes-manage` (capture, find, edit, trash, restore), `notes-organize` (propose groups and tags through the Draft agent, nothing is written until you approve) and `notes-visualize` (counts and recent notes as a table or chart).

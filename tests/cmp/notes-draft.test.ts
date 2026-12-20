@@ -67,7 +67,7 @@ test('the New note Quick tool refuses what the page refuses and saves through th
 
 	await u.clear(within(form).getByRole('textbox', { name: 'Title' }));
 	await u.type(within(form).getByRole('textbox', { name: 'Title' }), 'Call the dentist');
-	await u.type(within(form).getByRole('textbox', { name: 'Tags' }), 'Health{Enter}');
+	await u.type(within(form).getByRole('textbox', { name: 'New tag' }), 'Health{Enter}');
 	await u.click(within(form).getByRole('button', { name: 'Save' }));
 	await waitFor(() => expect(fake.toasts).toContain('Note saved'));
 	const [key] = fake.data.keys('notes');

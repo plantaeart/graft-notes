@@ -9,11 +9,16 @@
 		BaseRadioGroup,
 		BaseSelect,
 		DraftAgentButton,
+		ModalColumn,
+		ModalColumns,
+		ModalRow,
+		ModalRows,
 		type AfeContext
 	} from '$afe';
 	import { folderOf } from '../../core/afe-files.ts';
 	import { openPlaces } from '../../core/agent.ts';
 	import { DraftKind, draftTargets } from '../../core/draft.ts';
+	import { groupRows } from '../../core/groups.ts';
 	import {
 		GroupDelete,
 		createGroup,
@@ -33,6 +38,7 @@
 	import { SortKey, searchNotes } from '../../core/query.ts';
 	import { writePlace, writePlaces, type Place } from '../../core/settings.ts';
 	import { applyAll, type Problem } from '../../core/store.ts';
+	import GroupsDialog from './groups-dialog.svelte';
 	import NoteFields from './note-fields.svelte';
 
 	let { afe }: { props?: Record<string, unknown>; afe: AfeContext } = $props();
@@ -85,6 +91,8 @@
 			sort
 		})
 	);
+	const rows = $derived(groupRows(snapshot, shown, afe.t('notes.ungrouped')));
+	const groupOptions = $derived(snapshot.groups.map((g) => ({ value: g.id, label: g.name })));
 	const groupName = (id: string | null) => (id ? (snapshot.groups.find((g) => g.id === id)?.name ?? '') : afe.t('notes.ungrouped'));
 	const stamp = (iso: string) => new Date(iso).toLocaleString(afe.locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -244,30 +252,30 @@
 
 	// Groups
 	let groupsOpen = $state(false);
-	let newGroup = $state('');
-	let groupPick = $state('');
-	let groupRename = $state('');
-	let groupError = $state('');
+	let focusNewGroup = $state(false);
 	let groupDeleting = $state<{ id: string; name: string; count: number; action: string } | null>(null);
-	const groupOptions = $derived(snapshot.groups.map((g) => ({ value: g.id, label: g.name })));
+	const liveCount = (id: string) => snapshot.notes.filter((n) => n.groupId === id && !n.trashedAt).length;
 
-	async function addGroup() {
-		const made = createGroup(snapshot, newGroup, () => newId('g'));
-		if (!made.ok) return void (groupError = afe.t(`notes.error.${made.errors[0]}`));
-		groupError = '';
-		if (await commit(made.value)) {
-			newGroup = '';
-			groupPick = made.value.group.id;
+	/** The group `name` (checked by the callers), then a toast: its id, or `null` when the write failed. */
+	async function makeGroup(name: string): Promise<string | null> {
+		const made = createGroup(snapshot, name, () => newId('g'));
+		if (!made.ok) {
+			afe.toast(afe.t(`notes.error.${made.errors[0]}`), { tone: 'danger' });
+			return null;
 		}
+		if (!(await commit(made.value))) return null;
+		afe.toast(afe.t('notes.groups.created'), { tone: 'success' });
+		return made.value.group.id;
 	}
-	async function renameSelectedGroup() {
-		const done = renameGroup(snapshot, groupPick, groupRename);
-		if (!done.ok) return void (groupError = afe.t(`notes.error.${done.errors[0]}`));
-		groupError = '';
-		if (await commit(done.value)) groupRename = '';
+	/** A rename: the reason it was refused, or `null`. */
+	async function renameGroupTo(id: string, name: string): Promise<string | null> {
+		const done = renameGroup(snapshot, id, name);
+		if (!done.ok) return done.errors[0];
+		await commit(done.value);
+		return null;
 	}
-	function askDeleteGroup() {
-		const g = snapshot.groups.find((x) => x.id === groupPick);
+	function askDeleteGroup(id: string) {
+		const g = snapshot.groups.find((x) => x.id === id);
 		if (!g) return;
 		const count = snapshot.notes.filter((n) => n.groupId === g.id).length;
 		groupDeleting = { id: g.id, name: g.name, count, action: GroupDelete.Ungroup };
@@ -279,7 +287,6 @@
 		const dropped = pending.action === GroupDelete.DeleteNotes;
 		if (await commit(deleteGroup(snapshot, pending.id, dropped ? GroupDelete.DeleteNotes : GroupDelete.Ungroup))) {
 			if (groupFilter === pending.id) groupFilter = ALL;
-			groupPick = '';
 			if (form?.groupId === pending.id) form.groupId = form.base.groupId = null;
 			if (dropped && form?.origin && !snapshot.notes.some((n) => n.id === form!.origin!.id)) form = null;
 		}
@@ -394,6 +401,7 @@
 	<header class="top">
 		<div class="actions">
 			<DraftAgentButton {afe} {targets} focus={DraftKind.Note} />
+			<BaseButton variant="secondary" icon="plus" disabled={readOnly} onclick={() => ((focusNewGroup = true), (groupsOpen = true))}>{afe.t('notes.groups.newName')}</BaseButton>
 			<BaseButton variant="primary" icon="file-text" disabled={readOnly || trashOpen} onclick={() => leaving(() => show(null))}>{afe.t('notes.new')}</BaseButton>
 		</div>
 	</header>
@@ -424,99 +432,109 @@
 		{/if}
 	</div>
 
-	<div class="tools">
-		<BaseInput type="search" label={afe.t('notes.search')} bind:value={query} />
-		<BaseSelect
-			label={afe.t('notes.filter.group')}
-			bind:value={groupFilter}
-			options={[{ value: ALL, label: afe.t('notes.filter.all') }, { value: NONE, label: afe.t('notes.ungrouped') }, ...groupOptions]}
-		/>
-		<BaseSelect
-			label={afe.t('notes.filter.tag')}
-			bind:value={tagFilter}
-			options={[{ value: ALL, label: afe.t('notes.filter.all') }, ...tagOptions]}
-		/>
-		<BaseSelect
-			label={afe.t('notes.sort.label')}
-			bind:value={sort}
-			options={[
-				{ value: SortKey.Updated, label: afe.t('notes.sort.updated') },
-				{ value: SortKey.Created, label: afe.t('notes.sort.created') },
-				{ value: SortKey.Title, label: afe.t('notes.sort.title') }
-			]}
-		/>
-		<BaseButton variant="secondary" onclick={() => (groupsOpen = true)}>{afe.t('notes.groups.manage')}</BaseButton>
-		<BaseButton variant="secondary" onclick={() => (tagsOpen = true)}>{afe.t('notes.tags.manage')}</BaseButton>
-	</div>
-
-	<div class="cols">
-		<div class="list">
-			{#if trashOpen}
-				{#if !trashed.length}
-					<p class="hint">{afe.t('notes.trash.empty')}</p>
-				{:else}
-					<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [...trashed])}>{afe.t('notes.trash.emptyAll')}</BaseButton>
-				{/if}
-				<ul aria-label={afe.t('notes.trash.list')}>
-					{#each trashed as note (note.id)}
-						<li class="trashed">
-							<span class="row">
-								<strong>{note.title}</strong>
-								<span class="meta">{stamp(note.trashedAt!)}</span>
-							</span>
-							<span class="buttons">
-								<BaseButton variant="secondary" disabled={readOnly} onclick={() => restore(note.id)}>{afe.t('notes.trash.restore')}</BaseButton>
-								<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [note])}>{afe.t('notes.trash.deleteForever')}</BaseButton>
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				{#if loading}
-					<p class="hint">{afe.t('notes.loading')}</p>
-				{:else if !shown.length}
-					<p class="hint">{live.length ? afe.t('notes.emptyFiltered') : afe.t('notes.empty')}</p>
-				{/if}
-				<ul aria-label={afe.t('notes.list')}>
-					{#each shown as note (note.id)}
-						<li>
-							<button class="row" class:current={form?.origin?.id === note.id} aria-current={form?.origin?.id === note.id} onclick={() => leaving(() => show(note))}>
-								<strong>{note.title}</strong>
-								<span class="meta">
-									{groupName(note.groupId)} · {stamp(note.updatedAt)}{#if note.tags.length} · {note.tags.join(', ')}{/if}
-								</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
-
-		<div class="editor">
-			{#if form}
-				<h3>{form.origin ? afe.t('notes.editor.edit') : afe.t('notes.editor.create')}</h3>
-				{#if formErrors.length}
-					<BaseAlert tone="danger">{#each formErrors as error (error)}<p>{error}</p>{/each}</BaseAlert>
-				{/if}
-				<NoteFields {afe} bind:value={form} groups={snapshot.groups} />
-				{#if dirty}<BaseBadge tone="warning">{afe.t('notes.editor.unsaved')}</BaseBadge>{/if}
-				<div class="buttons">
-					<BaseButton variant="primary" loading={saving} disabled={readOnly} onclick={save}>{afe.t('notes.save')}</BaseButton>
-					<BaseButton variant="secondary" disabled={!form.origin || dirty || readOnly} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
-					<BaseButton variant="danger" disabled={!form.origin || readOnly} onclick={trash}>{afe.t('notes.delete')}</BaseButton>
-					<BaseButton variant="ghost" onclick={() => leaving(() => (form = null))}>{afe.t('notes.close')}</BaseButton>
+	<div class="boxed">
+		<ModalColumns>
+			<ModalColumn title={afe.t('notes.columns.notes')} label={afe.t('notes.columns.notesLabel')}>
+				<div class="tools">
+					<BaseInput type="search" label={afe.t('notes.search')} bind:value={query} />
+					<BaseSelect
+						label={afe.t('notes.filter.group')}
+						bind:value={groupFilter}
+						options={[{ value: ALL, label: afe.t('notes.filter.all') }, { value: NONE, label: afe.t('notes.ungrouped') }, ...groupOptions]}
+					/>
+					<BaseSelect
+						label={afe.t('notes.filter.tag')}
+						bind:value={tagFilter}
+						options={[{ value: ALL, label: afe.t('notes.filter.all') }, ...tagOptions]}
+					/>
+					<BaseSelect
+						label={afe.t('notes.sort.label')}
+						bind:value={sort}
+						options={[
+							{ value: SortKey.Updated, label: afe.t('notes.sort.updated') },
+							{ value: SortKey.Created, label: afe.t('notes.sort.created') },
+							{ value: SortKey.Title, label: afe.t('notes.sort.title') }
+						]}
+					/>
+					<BaseButton variant="secondary" onclick={() => ((focusNewGroup = false), (groupsOpen = true))}>{afe.t('notes.groups.manage')}</BaseButton>
+					<BaseButton variant="secondary" onclick={() => (tagsOpen = true)}>{afe.t('notes.tags.manage')}</BaseButton>
 				</div>
-				{#if form.origin && otherPlaces.length}
-					<div class="buttons">
-						<BaseSelect label={afe.t('notes.transfer.to')} options={otherPlaces} bind:value={target} />
-						<BaseButton variant="secondary" disabled={dirty} onclick={() => transfer('copy')}>{afe.t('notes.transfer.copy')}</BaseButton>
-						<BaseButton variant="secondary" disabled={dirty || readOnly} onclick={() => transfer('move')}>{afe.t('notes.transfer.move')}</BaseButton>
-					</div>
+
+				{#if trashOpen}
+					{#if !trashed.length}
+						<p class="hint">{afe.t('notes.trash.empty')}</p>
+					{:else}
+						<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [...trashed])}>{afe.t('notes.trash.emptyAll')}</BaseButton>
+					{/if}
+					<ul class="plain" aria-label={afe.t('notes.trash.list')}>
+						{#each trashed as note (note.id)}
+							<li class="trashed">
+								<span class="row">
+									<strong>{note.title}</strong>
+									<span class="meta">{stamp(note.trashedAt!)}</span>
+								</span>
+								<span class="buttons">
+									<BaseButton variant="secondary" disabled={readOnly} onclick={() => restore(note.id)}>{afe.t('notes.trash.restore')}</BaseButton>
+									<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [note])}>{afe.t('notes.trash.deleteForever')}</BaseButton>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					{#if loading}
+						<p class="hint">{afe.t('notes.loading')}</p>
+					{:else if !shown.length}
+						<p class="hint">{live.length ? afe.t('notes.emptyFiltered') : afe.t('notes.empty')}</p>
+					{/if}
+					<ModalRows>
+						{#each rows as row (row.id ?? 'none')}
+							<ModalRow title={`${row.name} (${row.notes.length})`}>
+								<ul class="plain" aria-label={row.name}>
+									{#each row.notes as note (note.id)}
+										<li>
+											<button class="row" class:current={form?.origin?.id === note.id} aria-current={form?.origin?.id === note.id} onclick={() => leaving(() => show(note))}>
+												<strong>{note.title}</strong>
+												<span class="meta">{stamp(note.updatedAt)}{#if note.tags.length} · {note.tags.join(', ')}{/if}</span>
+											</button>
+										</li>
+									{/each}
+								</ul>
+							</ModalRow>
+						{/each}
+					</ModalRows>
 				{/if}
-			{:else}
-				<p class="hint">{afe.t('notes.editor.none')}</p>
-			{/if}
-		</div>
+			</ModalColumn>
+
+			<ModalColumn title={afe.t('notes.columns.note')} label={afe.t('notes.columns.noteLabel')} grow={1.4}>
+				{#if form}
+					<h3>{form.origin ? afe.t('notes.editor.edit') : afe.t('notes.editor.create')}</h3>
+					{#if formErrors.length}
+						<BaseAlert tone="danger">{#each formErrors as error (error)}<p>{error}</p>{/each}</BaseAlert>
+					{/if}
+					<NoteFields {afe} bind:value={form} groups={snapshot.groups} tags={snapshot.tags} creategroup={makeGroup} />
+					{#if dirty}<BaseBadge tone="warning">{afe.t('notes.editor.unsaved')}</BaseBadge>{/if}
+				{:else}
+					<p class="hint">{afe.t('notes.editor.none')}</p>
+				{/if}
+				{#snippet actions()}
+					{#if form}
+						<div class="buttons">
+							<BaseButton variant="primary" loading={saving} disabled={readOnly} onclick={save}>{afe.t('notes.save')}</BaseButton>
+							<BaseButton variant="secondary" disabled={!form.origin || dirty || readOnly} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
+							<BaseButton variant="danger" disabled={!form.origin || readOnly} onclick={trash}>{afe.t('notes.delete')}</BaseButton>
+							<BaseButton variant="ghost" onclick={() => leaving(() => (form = null))}>{afe.t('notes.close')}</BaseButton>
+						</div>
+						{#if form.origin && otherPlaces.length}
+							<div class="buttons">
+								<BaseSelect label={afe.t('notes.transfer.to')} options={otherPlaces} bind:value={target} />
+								<BaseButton variant="secondary" disabled={dirty} onclick={() => transfer('copy')}>{afe.t('notes.transfer.copy')}</BaseButton>
+								<BaseButton variant="secondary" disabled={dirty || readOnly} onclick={() => transfer('move')}>{afe.t('notes.transfer.move')}</BaseButton>
+							</div>
+						{/if}
+					{/if}
+				{/snippet}
+			</ModalColumn>
+		</ModalColumns>
 	</div>
 </div>
 
@@ -543,23 +561,16 @@
 	{/snippet}
 </BaseDialog>
 
-<BaseDialog bind:open={groupsOpen} title={afe.t('notes.groups.manage')}>
-	{#if groupError}<BaseAlert tone="danger">{groupError}</BaseAlert>{/if}
-	<div class="stack">
-		<div class="inline">
-			<BaseInput label={afe.t('notes.groups.newName')} bind:value={newGroup} />
-			<BaseButton variant="primary" disabled={!newGroup.trim()} onclick={addGroup}>{afe.t('notes.groups.create')}</BaseButton>
-		</div>
-		<BaseSelect label={afe.t('notes.groups.pick')} options={groupOptions} bind:value={groupPick} />
-		{#if groupPick}
-			<div class="inline">
-				<BaseInput label={afe.t('notes.groups.renameTo')} bind:value={groupRename} />
-				<BaseButton variant="secondary" disabled={!groupRename.trim()} onclick={renameSelectedGroup}>{afe.t('notes.groups.rename')}</BaseButton>
-			</div>
-			<BaseButton variant="danger" onclick={askDeleteGroup}>{afe.t('notes.groups.delete')}</BaseButton>
-		{/if}
-	</div>
-</BaseDialog>
+<GroupsDialog
+	{afe}
+	bind:open={groupsOpen}
+	groups={snapshot.groups}
+	count={liveCount}
+	focusNew={focusNewGroup}
+	oncreate={async (name) => (await makeGroup(name)) !== null}
+	onrename={renameGroupTo}
+	ondelete={askDeleteGroup}
+/>
 
 <BaseDialog open={groupDeleting !== null} title={afe.t('notes.groups.deleteTitle', { name: groupDeleting?.name ?? '' })} onclose={() => (groupDeleting = null)}>
 	{#if groupDeleting}
@@ -655,18 +666,12 @@
 		gap: 0.75rem;
 		align-items: end;
 	}
-	.cols {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-		gap: 1.25rem;
-		align-items: start;
+	.boxed {
+		display: flex;
+		height: min(75vh, 48rem);
+		min-height: 22rem;
 	}
-	@media (max-width: 800px) {
-		.cols {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-	.list ul,
+	.plain,
 	.problems {
 		list-style: none;
 		margin: 0;
@@ -696,10 +701,5 @@
 		color: var(--afe-muted);
 		font-size: 0.875em;
 		margin: 0;
-	}
-	.editor {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
 	}
 </style>

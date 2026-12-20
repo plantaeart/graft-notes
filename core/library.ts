@@ -9,6 +9,7 @@ export const GroupDelete = { Ungroup: 'ungroup', DeleteNotes: 'delete-notes', Ca
 export type GroupDelete = (typeof GroupDelete)[keyof typeof GroupDelete];
 
 export const LibraryError = { Blank: 'blank', Exists: 'exists', Missing: 'missing', TooLong: 'tooLong', BadId: 'badId' } as const;
+export type LibraryError = (typeof LibraryError)[keyof typeof LibraryError];
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -66,12 +67,18 @@ export function duplicateNote(snap: Snapshot, id: string, ctx: { now: string; ne
 	return { ok: true, value: { ...upsertNote(snap, copy.value), note: copy.value } };
 }
 
-function checkName(snap: Snapshot, name: string, ignore?: string): Result<string> {
+/** Why a group name is refused: blank, over the limit, or the name of another group whatever the case; `null` when it is fine. */
+export function groupNameError(groups: readonly Group[], name: string, ignoreId?: string): LibraryError | null {
 	const trimmed = name.trim();
-	if (!trimmed) return { ok: false, errors: [LibraryError.Blank] };
-	if (Array.from(trimmed).length > NOTE_LIMITS.GROUP_NAME_MAX) return { ok: false, errors: [LibraryError.TooLong] };
-	if (snap.groups.some((g) => g.id !== ignore && same(g.name, trimmed))) return { ok: false, errors: [LibraryError.Exists] };
-	return { ok: true, value: trimmed };
+	if (!trimmed) return LibraryError.Blank;
+	if (Array.from(trimmed).length > NOTE_LIMITS.GROUP_NAME_MAX) return LibraryError.TooLong;
+	if (groups.some((g) => g.id !== ignoreId && same(g.name, trimmed))) return LibraryError.Exists;
+	return null;
+}
+
+function checkName(snap: Snapshot, name: string, ignore?: string): Result<string> {
+	const error = groupNameError(snap.groups, name, ignore);
+	return error ? { ok: false, errors: [error] } : { ok: true, value: name.trim() };
 }
 
 export function createGroup(snap: Snapshot, name: string, newId: () => string): Result<Edit & { group: Group }> {

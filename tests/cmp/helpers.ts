@@ -21,6 +21,7 @@ export async function seed(fake: FakeAfe, library: Partial<Snapshot> & { notes: 
 	const store = new Places(fake.data, (root) => (root === 'own' ? fake.own : fake.folder));
 	let snap: Snapshot = { notes: [], groups: library.groups ?? [], tags: library.tags ?? [] };
 	for (const group of snap.groups) await store.apply({ op: 'put-group', group });
+	for (const name of library.tags ?? []) await store.apply({ op: 'put-tag', name });
 	for (const n of library.notes) {
 		const edit = upsertNote(snap, n);
 		for (const change of edit.changes) await store.apply(change);
@@ -28,8 +29,12 @@ export async function seed(fake: FakeAfe, library: Partial<Snapshot> & { notes: 
 	}
 }
 
-export const noteList = () => within(screen.getByRole('list', { name: 'Notes' }));
+/** The Notes column: the filter bar and the list, one foldable row per group. */
+export const noteList = () => within(screen.getByRole('region', { name: 'Note list' }));
 export const titles = () => noteList().queryAllByRole('listitem').map((li) => li.querySelector('strong')?.textContent);
+/** The titles of the group rows, as they read: `Work (2)`. */
+export const groupRows = () =>
+	screen.queryAllByRole('region').map((r) => r.getAttribute('aria-label') ?? '').filter((name) => /\(\d+\)$/.test(name));
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });
 export const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
 export const select = (name: string) => screen.getByRole('combobox', { name }) as HTMLSelectElement;

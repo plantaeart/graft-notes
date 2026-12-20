@@ -31,7 +31,7 @@
 	import { PRIVATE_PLACE, needsMirror, newId, normalizeTag, saveNote, uniqueTags, type Note, type Snapshot } from '../../core/note.ts';
 	import type { Places } from '../../core/places.ts';
 	import { SortKey, searchNotes } from '../../core/query.ts';
-	import { writePlace, type Place } from '../../core/settings.ts';
+	import { writePlace, writePlaces, type Place } from '../../core/settings.ts';
 	import { applyAll, type Problem } from '../../core/store.ts';
 	import NoteFields from './note-fields.svelte';
 
@@ -100,6 +100,7 @@
 		places = opened.places;
 		place = opened.place;
 		fellBack = opened.fellBack;
+		await writePlaces(afe.data, opened.places);
 		await refresh();
 	}
 

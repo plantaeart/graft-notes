@@ -1,6 +1,6 @@
 # graft-notes
 
-What this repo does: Notes: a sidebar module and agent skills to take, group, tag, search and visualise notes, stored in your AFE database or as Markdown files in a folder you grant.
+What this repo does: Notes: a sidebar module and agent skills to take, group, tag, search and visualise notes, kept in AFE's database with a Markdown copy in the Graft's private folder, or as files in a folder the user grants.
 
 This folder is a **Graft**: its agent part (skills, tools, `justfile` recipes) is what a chat loads; its UI part is the `afe.yaml` that Agent-For-Everyone (AFE) shows to users.
 
@@ -18,7 +18,7 @@ This folder is a **Graft**: its agent part (skills, tools, `justfile` recipes) i
 
 ## Method (spec-driven)
 
-This Graft is a standalone project. Behavior is specified first in `specs/` (skill `afe-spec`), the user accepts a spec, then tests (skill `afe-testing`), then code; verify with `afe-verify`. A spec is `status: draft` until the user accepts it; never write tests or code for a draft. Test codes in specs are reserved, not yet written.
+This Graft is a standalone project. Behavior is specified first in `specs/` (skill `afe-spec`), the user accepts a spec, then tests (skill `afe-testing`), then code; verify with `afe-verify`. A spec is `status: draft` until the user accepts it; never write tests or code for a draft; every test code of an `implemented` spec is carried by exactly one test title.
 
 ## Verify
 
@@ -30,6 +30,6 @@ Run `just install` once (frozen `bun.lock`, scripts off), then:
 
 ## Code
 
-- `core/`: the note model and all rules, no AFE or DOM import, erasable TypeScript so `node --test` runs it. Stores sit on two small ports (`Data`, `Files`) that `afe.data` and a granted folder fit.
+- `core/`: the note model and all rules, no AFE or DOM import, erasable TypeScript so `node --test` runs it. `Places` (the one store) sits on two small ports (`Data`, `Files`) that `afe.data` and a folder (`own` or a grant) fit; `FolderNotes` reads and writes one folder.
 - `ui/components/`: the Notes page (`notes-page`) and the New note Quick tool (`notes-new`), built only from AFE's `$afe` components; every text is in `ui/locales/en.json` and `fr.json`.
 - `.agents/skills/notes-*`: the agent's skills; they follow the same rules as `core/`.

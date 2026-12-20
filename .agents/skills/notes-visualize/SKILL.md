@@ -1,11 +1,11 @@
 ---
 name: notes-visualize
-description: Use when the user asks for counts, an overview, statistics or a chart of their notes (by group or tag, or the recently updated ones). Replies with one AFE table or chart block built from the active store.
+description: Use when the user asks for counts, an overview, statistics or a chart of their notes (by group or tag, or the recently updated ones). Replies with one AFE table or chart block built from the notes that are not in the trash.
 ---
 
 # Visualize notes
 
-Read the notes with the `notes-manage` skill (active store first), then answer with **one** AFE block and at most two lines of text. The block is a fenced code block named `afe:afe/table` or `afe:afe/chart` holding one JSON object; AFE checks and draws it. Before using a block module, confirm it is on: `sh .agents/skills/afe-modules/scripts/modules.sh` lists `afe/table` and `afe/chart` as `enabled`; if one is off, say so and use the other.
+Read the notes with the `notes-manage` skill (the database; count the notes of the place the Notes page shows unless the user asks for all, and leave out notes with `trashedAt`), then answer with **one** AFE block and at most two lines of text. The block is a fenced code block named `afe:afe/table` or `afe:afe/chart` holding one JSON object; AFE checks and draws it. Before using a block module, confirm it is on: `sh .agents/skills/afe-modules/scripts/modules.sh` lists `afe/table` and `afe/chart` as `enabled`; if one is off, say so and use the other.
 
 ## What a block may hold
 

@@ -28,3 +28,10 @@ export const writePlace = (data: Data, place: string): Promise<void> => data.put
 export function resolvePlace(chosen: string, places: readonly Place[]): { place: string; fellBack: boolean } {
 	return places.some((p) => p.id === chosen) ? { place: chosen, fellBack: false } : { place: PRIVATE_PLACE, fellBack: true };
 }
+
+/** The places and their names, kept so the agent (which cannot call `afe.files`) can ask the user where a note goes (S-NOTES-003 R1). */
+export async function writePlaces(data: Data, places: readonly Place[]): Promise<void> {
+	const row = await data.get(COLLECTION.Settings, 'places');
+	if (JSON.stringify((row?.value as { places?: unknown } | null | undefined)?.places) === JSON.stringify(places)) return;
+	await data.put(COLLECTION.Settings, 'places', { places });
+}

@@ -56,7 +56,7 @@ export class MemoryData implements Data {
 	}
 }
 
-/** A granted folder in memory: files by relative path; a removed file is gone (like a real folder). */
+/** A folder in memory: files by relative path; a removed file is gone (like a real folder). The hook runs before every list, read, write and remove. */
 export class MemoryFiles implements Files {
 	readonly files = new Map<string, string>();
 	writes: string[] = [];
@@ -69,6 +69,7 @@ export class MemoryFiles implements Files {
 		this.onWrite = hook;
 	}
 	async list(path: string): Promise<FileEntry[]> {
+		this.onWrite('list', path);
 		const prefix = path ? `${path}/` : '';
 		const seen = new Map<string, FileEntry>();
 		for (const file of this.files.keys()) {
@@ -79,6 +80,7 @@ export class MemoryFiles implements Files {
 		return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 	}
 	async read(path: string) {
+		this.onWrite('read', path);
 		const text = this.files.get(path);
 		if (text === undefined) throw new Error(`no file ${path}`);
 		return text;

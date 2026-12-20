@@ -13,6 +13,9 @@ export const NOTE_LIMITS = {
 
 export const UNTITLED_TITLE = 'Untitled note';
 
+/** The place every note starts in: AFE's private folder of this Graft, always there (S-NOTES-002 R1). */
+export const PRIVATE_PLACE = 'own';
+
 /** A note or group id: also a valid `afe.data` key and safe inside a file name. */
 export const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -25,6 +28,12 @@ export type Note = {
 	/** `null` is Ungrouped (S-NOTES-001 D2). */
 	groupId: string | null;
 	tags: string[];
+	/** The place it belongs to: a root id, never a path (S-NOTES-002 R1, I2). */
+	place: string;
+	/** When it went to the trash; `null` is a live note (R7). */
+	trashedAt: string | null;
+	/** When its Markdown copy was last written (private place only): a note changed after that has no up-to-date copy (R4). */
+	mirroredAt: string | null;
 };
 export type Group = { id: string; name: string };
 /** Everything a store holds. `tags` lists every tag by name, used or not. */
@@ -76,7 +85,7 @@ export function validateNoteInput(input: NoteInput): Result<NoteInput> {
 export function saveNote(
 	existing: Note | undefined,
 	input: NoteInput,
-	ctx: { now: string; newId: () => string }
+	ctx: { now: string; newId: () => string; place?: string }
 ): Result<Note> {
 	const checked = validateNoteInput(input);
 	if (!checked.ok) return checked;
@@ -90,10 +99,18 @@ export function saveNote(
 			createdAt: existing?.createdAt ?? ctx.now,
 			updatedAt: ctx.now,
 			groupId,
-			tags: [...tags]
+			tags: [...tags],
+			place: existing?.place ?? ctx.place ?? PRIVATE_PLACE,
+			trashedAt: existing?.trashedAt ?? null,
+			mirroredAt: existing?.mirroredAt ?? null
 		}
 	};
 }
+
+const at = (iso: string | null) => (iso === null ? 0 : Date.parse(iso));
+
+/** A private note whose Markdown copy is missing or older than the note or its trashing (R4). */
+export const needsMirror = (n: Note): boolean => n.mirroredAt === null || at(n.mirroredAt) < Math.max(at(n.updatedAt), at(n.trashedAt));
 
 const isTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
@@ -109,6 +126,9 @@ export function parseNote(raw: unknown): Result<Note> {
 	if (!isTime(r.updatedAt)) errors.push('updatedAt');
 	if (r.groupId !== null && (typeof r.groupId !== 'string' || !ID_PATTERN.test(r.groupId))) errors.push('groupId');
 	if (!Array.isArray(r.tags) || r.tags.some((t) => typeof t !== 'string')) errors.push('tags');
+	const place = r.place ?? PRIVATE_PLACE;
+	if (typeof place !== 'string' || !place || place.length > 100 || /[/\\]/.test(place)) errors.push('place');
+	for (const key of ['trashedAt', 'mirroredAt'] as const) if (r[key] !== undefined && r[key] !== null && !isTime(r[key])) errors.push(key);
 	if (errors.length) return { ok: false, errors };
 	return {
 		ok: true,
@@ -119,7 +139,10 @@ export function parseNote(raw: unknown): Result<Note> {
 			createdAt: r.createdAt as string,
 			updatedAt: r.updatedAt as string,
 			groupId: r.groupId as string | null,
-			tags: uniqueTags(r.tags as string[])
+			tags: uniqueTags(r.tags as string[]),
+			place: place as string,
+			trashedAt: (r.trashedAt as string | null | undefined) ?? null,
+			mirroredAt: (r.mirroredAt as string | null | undefined) ?? null
 		}
 	};
 }

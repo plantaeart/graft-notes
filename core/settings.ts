@@ -1,32 +1,30 @@
-// Which store is active, and which stores may be offered (S-NOTES-002 R1). The choice is a row of the Graft's own data;
-// it holds a grant id and never a folder path (I2).
-import { COLLECTION, StoreKind, type Data } from './store.ts';
+// The places Notes can keep a note in, and which one the page is showing (S-NOTES-002 R1). The choice is a row of the
+// Graft's own data; it holds a root id and never a folder path (I2).
+import { PRIVATE_PLACE } from './note.ts';
+import { COLLECTION, type Data } from './store.ts';
 
-export type Settings = { store: StoreKind; /** The granted folder (its id) of the files store. */ root?: string };
-export type Root = { id: string; label: string; mode: 'read' | 'read-write' };
+export type Root = { id: string; label: string; mode: 'read-write' | 'read' };
+export type Place = { id: string; label: string };
 
-const KEY = 'active';
+const KEY = 'place';
+/** The Dev chat's project: read-only, never a place. */
+const CHAT_ROOT = 'chat';
 
-export const DEFAULT_SETTINGS: Settings = { store: StoreKind.Database };
-
-export async function readSettings(data: Data): Promise<Settings> {
-	const row = await data.get(COLLECTION.Settings, KEY);
-	const v = row?.value as { store?: unknown; root?: unknown } | null | undefined;
-	if (v?.store === StoreKind.Files && typeof v.root === 'string' && v.root) return { store: StoreKind.Files, root: v.root };
-	return DEFAULT_SETTINGS;
+/** The private place first, then one place per folder the user granted with read and write. */
+export function placesOf(roots: readonly Root[], privateLabel: string): Place[] {
+	const granted = roots.filter((r) => r.mode === 'read-write' && r.id !== PRIVATE_PLACE && r.id !== CHAT_ROOT);
+	return [{ id: PRIVATE_PLACE, label: privateLabel }, ...granted.map((r) => ({ id: r.id, label: r.label }))];
 }
 
-export const writeSettings = (data: Data, settings: Settings): Promise<void> => data.put(COLLECTION.Settings, KEY, settings);
+export async function readPlace(data: Data): Promise<string> {
+	const row = await data.get(COLLECTION.Settings, KEY);
+	const place = (row?.value as { place?: unknown } | null | undefined)?.place;
+	return typeof place === 'string' && place ? place : PRIVATE_PLACE;
+}
 
-/** AFE's private folder of this Graft: always there, so a folder the user granted comes before it. */
-const OWN = 'own';
+export const writePlace = (data: Data, place: string): Promise<void> => data.put(COLLECTION.Settings, KEY, { place });
 
-/** The folders Notes may write in, the user's own first; `files` is offered only when there is one. */
-export const writableRoots = (roots: readonly Root[]): Root[] =>
-	roots.filter((r) => r.mode === 'read-write').sort((a, b) => Number(a.id === OWN) - Number(b.id === OWN));
-
-/** The store to use: the chosen one, or the database when the chosen folder is no longer granted read-write. */
-export function resolveSettings(settings: Settings, roots: readonly Root[]): { settings: Settings; fellBack: boolean } {
-	if (settings.store === StoreKind.Files && !writableRoots(roots).some((r) => r.id === settings.root)) return { settings: DEFAULT_SETTINGS, fellBack: true };
-	return { settings, fellBack: false };
+/** The place to show: the chosen one, or the private place when that folder is no longer granted. */
+export function resolvePlace(chosen: string, places: readonly Place[]): { place: string; fellBack: boolean } {
+	return places.some((p) => p.id === chosen) ? { place: chosen, fellBack: false } : { place: PRIVATE_PLACE, fellBack: true };
 }

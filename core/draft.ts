@@ -1,7 +1,7 @@
 // What the Notes page hands to Draft agent (S-NOTES-003 R2, R4): three kinds, each with a JSON Schema for one change, and
 // `save`/`remove` that run only after the user's Approve. Nothing here writes until one of them is called (I1).
-import { GroupDelete, addTag, createGroup, deleteGroup, deleteTag, mergeTag, removeNote, renameGroup, upsertNote, type Edit } from './library.ts';
-import { ID_PATTERN, NOTE_LIMITS, normalizeTag, saveNote, type Note, type Snapshot } from './note.ts';
+import { GroupDelete, addTag, createGroup, deleteGroup, deleteTag, mergeTag, renameGroup, trashNote, upsertNote, type Edit } from './library.ts';
+import { ID_PATTERN, NOTE_LIMITS, PRIVATE_PLACE, normalizeTag, saveNote, type Note, type Snapshot } from './note.ts';
 
 export const DraftKind = { Note: 'note', Group: 'group', Tag: 'tag' } as const;
 export type DraftKind = (typeof DraftKind)[keyof typeof DraftKind];
@@ -43,6 +43,8 @@ export type DraftTargetShape = {
 export type DraftArgs = {
 	/** The library as it is now (read at each save, so one approval sees what the one before wrote). */
 	snapshot: () => Snapshot;
+	/** The place the page shows: the notes offered and created are its own (S-NOTES-002 R1). Default: the private place. */
+	place?: string;
 	/** Writes the edit to the active store and shows it. */
 	commit: (edit: Edit) => Promise<void>;
 	clock: () => { now: string; newGroupId: () => string };
@@ -100,7 +102,7 @@ export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 				groupId,
 				tags: (value.tags as string[] | undefined) ?? existing?.tags ?? []
 			},
-			{ now, newId: () => name }
+			{ now, newId: () => name, place: args.place ?? PRIVATE_PLACE }
 		);
 		if (!saved.ok) throw new Error(explain(saved.errors[0]));
 		await commit(upsertNote(snap, saved.value));
@@ -132,9 +134,12 @@ export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 			kind: DraftKind.Note,
 			...args.labels.note,
 			schema: noteSchema,
-			items: snapshot().notes.map((n) => ({ name: n.id, value: { title: n.title, body: n.body, group: groupName(snapshot(), n.groupId), tags: n.tags } })),
+			items: snapshot()
+				.notes.filter((n) => n.place === (args.place ?? PRIVATE_PLACE) && !n.trashedAt)
+				.map((n) => ({ name: n.id, value: { title: n.title, body: n.body, group: groupName(snapshot(), n.groupId), tags: n.tags } })),
 			save: (name, value) => saveNoteItem(name, value),
-			remove: (name) => commit(removeNote(snapshot(), name))
+			// A removal goes to the trash: the user can restore it.
+			remove: (name) => commit(trashNote(snapshot(), name, args.clock().now))
 		},
 		{
 			kind: DraftKind.Group,

@@ -36,14 +36,18 @@ test('T-NOTES-CMP-004 Draft agent writes nothing until Approve and only what App
 	await notes.save('keep', { tags: ['done'] }, 'update');
 	await notes.remove('drop');
 	await waitFor(() => expect(titles().sort()).toEqual(['Grouped', 'Keep me', 'Plan']));
-	expect(fake.data.keys('notes')).toEqual(['grouped', 'keep', 'plan']);
+	// The removal went to the trash: the row stays, trashed.
+	expect(fake.data.keys('notes')).toEqual(['drop', 'grouped', 'keep', 'plan']);
+	expect((await fake.data.get('notes', 'drop'))!.value).toMatchObject({ trashedAt: expect.any(String) });
 	const plan = (await fake.data.get('notes', 'plan'))!.value as { groupId: string; tags: string[] };
 	expect(plan).toMatchObject({ groupId: 'g1', tags: ['urgent'] });
 	expect(((await fake.data.get('notes', 'keep'))!.value as { tags: string[] }).tags).toEqual(['done']);
 	// A group removed through Draft agent keeps its notes.
 	await groups.remove('g1');
 	await waitFor(() => expect(fake.data.keys('groups')).toEqual([]));
-	expect(fake.data.keys('notes')).toEqual(['grouped', 'keep', 'plan']);
+	// The removal went to the trash: the row stays, trashed.
+	expect(fake.data.keys('notes')).toEqual(['drop', 'grouped', 'keep', 'plan']);
+	expect((await fake.data.get('notes', 'drop'))!.value).toMatchObject({ trashedAt: expect.any(String) });
 	// A change that breaks the rules is refused and writes nothing.
 	const count = writes();
 	await expect(notes.save('bad', { title: 'x'.repeat(201) }, 'create')).rejects.toThrow('The title is too long.');

@@ -36,6 +36,22 @@ export function upsertNote(snap: Snapshot, note: Note): Edit {
 	};
 }
 
+/** Moves a note to the trash of its place: a change the user can undo (S-NOTES-002 R7). */
+export function trashNote(snap: Snapshot, id: string, now: string): Edit {
+	const note = snap.notes.find((n) => n.id === id);
+	if (!note || note.trashedAt) return { snapshot: snap, changes: [] };
+	const next = { ...note, trashedAt: now };
+	return { snapshot: { ...snap, notes: snap.notes.map((n) => (n.id === id ? next : n)) }, changes: [{ op: 'put-note', note: next }] };
+}
+
+export function restoreNote(snap: Snapshot, id: string): Edit {
+	const note = snap.notes.find((n) => n.id === id);
+	if (!note?.trashedAt) return { snapshot: snap, changes: [] };
+	const next = { ...note, trashedAt: null };
+	return { snapshot: { ...snap, notes: snap.notes.map((n) => (n.id === id ? next : n)) }, changes: [{ op: 'put-note', note: next }] };
+}
+
+/** Removes notes for good, the row and the file: the one step that asks first (S-NOTES-002 R7). */
 export function removeNote(snap: Snapshot, id: string): Edit {
 	if (!snap.notes.some((n) => n.id === id)) return { snapshot: snap, changes: [] };
 	return { snapshot: { ...snap, notes: snap.notes.filter((n) => n.id !== id) }, changes: [{ op: 'delete-note', id }] };
@@ -45,7 +61,7 @@ export function removeNote(snap: Snapshot, id: string): Edit {
 export function duplicateNote(snap: Snapshot, id: string, ctx: { now: string; newId: () => string; suffix: string }): Result<Edit & { note: Note }> {
 	const source = snap.notes.find((n) => n.id === id);
 	if (!source) return { ok: false, errors: [LibraryError.Missing] };
-	const copy = saveNote(undefined, { ...source, title: `${source.title}${ctx.suffix}` }, ctx);
+	const copy = saveNote(undefined, { ...source, title: `${source.title}${ctx.suffix}` }, { ...ctx, place: source.place });
 	if (!copy.ok) return copy;
 	return { ok: true, value: { ...upsertNote(snap, copy.value), note: copy.value } };
 }
@@ -83,22 +99,16 @@ export function renameGroup(snap: Snapshot, id: string, name: string): Result<Ed
 	};
 }
 
-/** Deletes a group. Its notes go to Ungrouped or are deleted with it, as chosen; `Cancel` changes nothing (R4). */
-export function deleteGroup(snap: Snapshot, id: string, action: GroupDelete): Edit {
+/** Deletes a group. Its notes go to Ungrouped or to the trash with it, as chosen; `Cancel` changes nothing (R4). */
+export function deleteGroup(snap: Snapshot, id: string, action: GroupDelete, now = new Date().toISOString()): Edit {
 	if (action === GroupDelete.Cancel || !snap.groups.some((g) => g.id === id)) return { snapshot: snap, changes: [] };
 	const members = snap.notes.filter((n) => n.groupId === id);
 	const dropped = action === GroupDelete.DeleteNotes;
-	const moved = members.map((n) => ({ ...n, groupId: null }));
+	const moved = members.map((n) => ({ ...n, groupId: null, trashedAt: dropped ? (n.trashedAt ?? now) : n.trashedAt }));
+	const byId = new Map(moved.map((n) => [n.id, n]));
 	return {
-		snapshot: {
-			...snap,
-			groups: snap.groups.filter((g) => g.id !== id),
-			notes: dropped ? snap.notes.filter((n) => n.groupId !== id) : snap.notes.map((n) => (n.groupId === id ? { ...n, groupId: null } : n))
-		},
-		changes: [
-			...(dropped ? members.map((n): Change => ({ op: 'delete-note', id: n.id })) : moved.map((note): Change => ({ op: 'put-note', note }))),
-			{ op: 'delete-group', id }
-		]
+		snapshot: { ...snap, groups: snap.groups.filter((g) => g.id !== id), notes: snap.notes.map((n) => byId.get(n.id) ?? n) },
+		changes: [...moved.map((note): Change => ({ op: 'put-note', note })), { op: 'delete-group', id }]
 	};
 }
 

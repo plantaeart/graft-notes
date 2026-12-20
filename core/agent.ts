@@ -1,28 +1,30 @@
 // What the agent's skills do, with the module's own rules: the same active store, the same note model, and blocks that
 // carry counts or titles, never bodies unless asked (S-NOTES-003 R1, R3).
-import { DatabaseStore } from './database-store.ts';
-import { FilesStore } from './files-store.ts';
 import { createGroup, upsertNote } from './library.ts';
-import { newId, saveNote, type Note, type Result } from './note.ts';
-import { readSettings, resolveSettings, type Root, type Settings } from './settings.ts';
-import { StoreKind, applyAll, type Data, type Files, type NotesStore } from './store.ts';
+import { PRIVATE_PLACE, newId, saveNote, type Note, type Result } from './note.ts';
+import { Places, type PlacesOptions } from './places.ts';
+import { placesOf, readPlace, resolvePlace, type Place, type Root } from './settings.ts';
+import { applyAll, type Data, type Files, type NotesStore } from './store.ts';
 
-export type Env = { data: Data; roots: readonly Root[]; filesOf: (rootId: string) => Files };
+export type Env = { data: Data; roots: readonly Root[]; filesOf: (rootId: string) => Files; privateLabel: string } & PlacesOptions;
 
-/** The store the user chose: never another, and never a folder that is not granted (then the database, and `fellBack`). */
-export async function openActive(env: Env): Promise<{ store: NotesStore; settings: Settings; fellBack: boolean }> {
-	const { settings, fellBack } = resolveSettings(await readSettings(env.data), env.roots);
-	const store = settings.store === StoreKind.Files && settings.root ? new FilesStore(env.filesOf(settings.root), env.data) : new DatabaseStore(env.data);
-	return { store, settings, fellBack };
+/** The places the user may use, the one the page shows (the chosen one, or the private place when its folder is no longer granted) and the store. */
+export async function openPlaces(env: Env): Promise<{ store: Places; places: Place[]; place: string; fellBack: boolean }> {
+	const places = placesOf(env.roots, env.privateLabel);
+	const { place, fellBack } = resolvePlace(await readPlace(env.data), places);
+	return { store: new Places(env.data, env.filesOf, env), places, place, fellBack };
 }
 
-export type Ctx = { now: string; newId: () => string; newGroupId?: () => string };
+export type Ctx = { now: string; newId: () => string; newGroupId?: () => string; place?: string };
 
-export async function listNotes(store: NotesStore): Promise<Note[]> {
-	return (await store.load()).snapshot.notes;
+const live = (notes: readonly Note[], place?: string) => notes.filter((n) => !n.trashedAt && (place === undefined || n.place === place));
+
+/** The notes that are not in the trash, of one place or of all. */
+export async function listNotes(store: NotesStore, place?: string): Promise<Note[]> {
+	return live((await store.load()).snapshot.notes, place);
 }
 
-/** Creates a note in the active store; `group` is a group name, made when it does not exist yet. */
+/** Creates a note in `ctx.place` (the private place by default); `group` is a group name, made when it does not exist yet. */
 export async function addNote(
 	store: NotesStore,
 	input: { title: string; body: string; group?: string; tags: readonly string[] },
@@ -41,7 +43,7 @@ export async function addNote(
 			groupId = made.value.group.id;
 		}
 	}
-	const saved = saveNote(undefined, { title: input.title, body: input.body, groupId, tags: input.tags }, ctx);
+	const saved = saveNote(undefined, { title: input.title, body: input.body, groupId, tags: input.tags }, { ...ctx, place: ctx.place ?? PRIVATE_PLACE });
 	if (!saved.ok) return saved;
 	await applyAll(store, upsertNote(snapshot, saved.value).changes);
 	return saved;
@@ -65,28 +67,30 @@ function counts(entries: { name: string; count: number }[], opts: { chart: boole
 	});
 }
 
-type CountOptions = { chart: boolean; labels: Pick<BlockLabels, 'title' | 'group' | 'notes' | 'ungrouped'> };
+type CountOptions = { chart: boolean; place?: string; labels: Pick<BlockLabels, 'title' | 'group' | 'notes' | 'ungrouped'> };
 
 /** Notes per group, Ungrouped last when it has notes. */
 export async function groupCountsBlock(store: NotesStore, opts: CountOptions): Promise<string> {
 	const { snapshot } = await store.load();
-	const entries = snapshot.groups.map((g) => ({ name: g.name, count: snapshot.notes.filter((n) => n.groupId === g.id).length }));
-	const loose = snapshot.notes.filter((n) => n.groupId === null).length;
+	const notes = live(snapshot.notes, opts.place);
+	const entries = snapshot.groups.map((g) => ({ name: g.name, count: notes.filter((n) => n.groupId === g.id).length }));
+	const loose = notes.filter((n) => n.groupId === null).length;
 	if (loose) entries.push({ name: opts.labels.ungrouped, count: loose });
 	return counts(entries, { chart: opts.chart, title: opts.labels.title, key: 'group', label: opts.labels.group, notes: opts.labels.notes });
 }
 
 /** Notes per tag, most used first. */
-export async function tagCountsBlock(store: NotesStore, opts: { chart: boolean; labels: Pick<BlockLabels, 'title' | 'tag' | 'notes'> }): Promise<string> {
+export async function tagCountsBlock(store: NotesStore, opts: { chart: boolean; place?: string; labels: Pick<BlockLabels, 'title' | 'tag' | 'notes'> }): Promise<string> {
 	const { snapshot } = await store.load();
-	const entries = snapshot.tags.map((t) => ({ name: t, count: snapshot.notes.filter((n) => n.tags.includes(t)).length })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+	const notes = live(snapshot.notes, opts.place);
+	const entries = snapshot.tags.map((t) => ({ name: t, count: notes.filter((n) => n.tags.includes(t)).length })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 	return counts(entries, { chart: opts.chart, title: opts.labels.title, key: 'tag', label: opts.labels.tag, notes: opts.labels.notes });
 }
 
 /** The most recently updated notes: title and time only. */
-export async function recentBlock(store: NotesStore, opts: { limit: number; labels: Pick<BlockLabels, 'title' | 'noteTitle' | 'updated'> }): Promise<string> {
+export async function recentBlock(store: NotesStore, opts: { limit: number; place?: string; labels: Pick<BlockLabels, 'title' | 'noteTitle' | 'updated'> }): Promise<string> {
 	const { snapshot } = await store.load();
-	const recent = [...snapshot.notes].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id)).slice(0, Math.min(opts.limit, BLOCK_ROWS_MAX));
+	const recent = live(snapshot.notes, opts.place).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || a.id.localeCompare(b.id)).slice(0, Math.min(opts.limit, BLOCK_ROWS_MAX));
 	return fence('table', {
 		title: opts.labels.title,
 		columns: [{ key: 'title', label: opts.labels.noteTitle }, { key: 'updated', label: opts.labels.updated }],

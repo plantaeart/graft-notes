@@ -54,7 +54,9 @@ test('Draft targets: building them writes nothing, and each approved change goes
 	await kind(DraftKind.Group).remove('g1');
 	assert.equal(snap().notes.find((n) => n.id === 'a')!.groupId, null);
 	await kind(DraftKind.Note).remove('b');
-	assert.ok(!snap().notes.some((n) => n.id === 'b'));
+	// A removal goes to the trash: the note is still there, trashed, and no longer offered.
+	assert.ok(snap().notes.find((n) => n.id === 'b')!.trashedAt);
+	assert.ok(!kind(DraftKind.Note).items.some((i) => i.name === 'b'));
 });
 
 test('Draft targets: a change that breaks the rules is refused and writes nothing', async () => {

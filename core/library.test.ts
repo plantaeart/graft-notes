@@ -10,7 +10,7 @@ const note = (id: string, groupId: string | null, tags: string[] = []): Note => 
 	return parsed.value;
 };
 
-test('T-NOTES-UNIT-002 deleting a group moves its notes to Ungrouped, deletes them, or changes nothing when cancelled', () => {
+test('T-NOTES-UNIT-002 deleting a group moves its notes to Ungrouped, trashes them, or changes nothing when cancelled', () => {
 	const snap: Snapshot = {
 		groups: [{ id: 'g1', name: 'Work' }, { id: 'g2', name: 'Home' }],
 		tags: [],
@@ -22,9 +22,11 @@ test('T-NOTES-UNIT-002 deleting a group moves its notes to Ungrouped, deletes th
 	assert.deepEqual(moved.snapshot.notes.map((n) => [n.id, n.groupId]), [['a', null], ['b', null], ['c', null], ['d', 'g2']]);
 	assert.ok(moved.snapshot.notes.every((n) => n.groupId === null || moved.snapshot.groups.some((g) => g.id === n.groupId)));
 
-	const gone = deleteGroup(snap, 'g1', GroupDelete.DeleteNotes);
-	assert.deepEqual(gone.snapshot.notes.map((n) => n.id), ['d']);
+	const gone = deleteGroup(snap, 'g1', GroupDelete.DeleteNotes, T);
+	// The notes of the group go to the trash, still there for a restore; no row is removed.
+	assert.deepEqual(gone.snapshot.notes.map((n) => [n.id, n.trashedAt]), [['a', T], ['b', T], ['c', T], ['d', null]]);
 	assert.deepEqual(gone.snapshot.groups.map((g) => g.id), ['g2']);
+	assert.ok(gone.changes.every((c) => c.op !== 'delete-note'));
 
 	const cancelled = deleteGroup(snap, 'g1', GroupDelete.Cancel);
 	assert.deepEqual(cancelled.snapshot, snap);

@@ -1,7 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { GRAFT_ID, TOKEN, VAULT_DIR } from './env.ts';
+import { DATA_DIR, GRAFT_ID, TOKEN, VAULT_DIR } from './env.ts';
 
 export const AUTH = { authorization: `Bearer ${TOKEN}` };
 
@@ -35,8 +35,34 @@ export async function removeRow(request: APIRequestContext, collection: string, 
 export const vaultFiles = (): Record<string, string> =>
 	Object.fromEntries(readdirSync(VAULT_DIR, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(join(VAULT_DIR, f), 'utf8')]));
 
-/** Back to the defaults: database store, no note. Tests own their data, and the store choice must not leak. */
+/** Every file of this Graft's private folder (`<data>/graft-files/<user>/<graft>/`), by relative name. */
+export function privateFiles(): Record<string, string> {
+	const root = join(DATA_DIR, 'graft-files');
+	const out: Record<string, string> = {};
+	try {
+		for (const user of readdirSync(root)) {
+			const dir = join(root, user, GRAFT_ID);
+			for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' })) if (f.endsWith('.md')) out[f] = readFileSync(join(dir, f), 'utf8');
+		}
+	} catch {
+		// nothing written yet
+	}
+	return out;
+}
+
+/** The private folder back to empty. */
+function resetPrivate() {
+	const root = join(DATA_DIR, 'graft-files');
+	try {
+		for (const user of readdirSync(root)) rmSync(join(root, user, GRAFT_ID), { recursive: true, force: true });
+	} catch {
+		// nothing written yet
+	}
+}
+
+/** Back to the defaults: no note, the private place. Tests own their data, and the place choice must not leak. */
 export async function reset(request: APIRequestContext) {
 	for (const collection of ['notes', 'groups', 'tags', 'settings'])
 		for (const { key } of await dataRows(request, collection)) await removeRow(request, collection, key);
+	resetPrivate();
 }

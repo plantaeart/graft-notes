@@ -1,7 +1,7 @@
 // A note as a Markdown file: YAML front matter (`id`, `title`, `group`, `tags`, `createdAt`, `updatedAt`), a blank line,
 // then the body exactly as written (S-NOTES-002 R3). Written as JSON scalars, which are YAML; read leniently so a file
 // edited by hand (plain or single-quoted values, `- item` lists) still opens.
-import { ID_PATTERN, uniqueTags, type Note, type Result } from './note.ts';
+import { ID_PATTERN, PRIVATE_PLACE, uniqueTags, type Note, type Result } from './note.ts';
 
 export const serializeNote = (note: Note, groupName: string | null): string =>
 	[
@@ -92,7 +92,10 @@ export function parseNoteFile(text: string): Result<FileNote> {
 				createdAt: raw.createdAt as string,
 				updatedAt: raw.updatedAt as string,
 				groupId: null,
-				tags: uniqueTags(tags as string[])
+				tags: uniqueTags(tags as string[]),
+				place: PRIVATE_PLACE,
+				trashedAt: null,
+				mirroredAt: null
 			},
 			group
 		}

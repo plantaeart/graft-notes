@@ -11,7 +11,7 @@ export function slugify(text: string): string {
 }
 
 /** An id as a file-name part: only `a-z0-9_-`. A valid id is unchanged. */
-function safeId(id: string): string {
+export function safeId(id: string): string {
 	return fold(id).replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+/, '').slice(0, 64) || 'x';
 }
 

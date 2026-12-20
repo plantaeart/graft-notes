@@ -15,7 +15,7 @@ export interface Data {
 export const COLLECTION = { Notes: 'notes', Groups: 'groups', Tags: 'tags', Settings: 'settings' } as const;
 
 export type FileEntry = { name: string; kind: 'file' | 'folder' };
-/** One granted folder; paths are relative to it, with `/`. */
+/** One folder; paths are relative to it, with `/`. */
 export interface Files {
 	list(path: string): Promise<FileEntry[]>;
 	read(path: string): Promise<string>;
@@ -23,15 +23,13 @@ export interface Files {
 	remove(path: string): Promise<void>;
 }
 
-export const StoreKind = { Database: 'database', Files: 'files' } as const;
-export type StoreKind = (typeof StoreKind)[keyof typeof StoreKind];
-
-/** A note, group or tag a store could not use: shown to the user, never fatal (S-NOTES-002 R7). */
+/** A note, group or tag that could not be used: shown to the user, never fatal (S-NOTES-002 R5). */
 export type Problem = { path: string; reason: 'frontmatter' | 'id' | 'duplicate' | 'unreadable' | 'invalid'; detail?: string };
 export type Loaded = { snapshot: Snapshot; problems: Problem[] };
 
 export type Change =
 	| { op: 'put-note'; note: Note }
+	/** A permanent delete: the row and the file (S-NOTES-002 R7). A delete the user can undo is a `put-note` with `trashedAt`. */
 	| { op: 'delete-note'; id: string }
 	| { op: 'put-group'; group: Group }
 	| { op: 'delete-group'; id: string }
@@ -39,7 +37,6 @@ export type Change =
 	| { op: 'delete-tag'; name: string };
 
 export interface NotesStore {
-	readonly kind: StoreKind;
 	load(): Promise<Loaded>;
 	/** One write. A store never splits a change over several calls the caller cannot undo. */
 	apply(change: Change): Promise<void>;

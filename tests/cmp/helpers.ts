@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { DatabaseStore } from '../../core/database-store.ts';
+import { Places } from '../../core/places.ts';
 import { upsertNote } from '../../core/library.ts';
 import { parseNote, type Note, type Snapshot } from '../../core/note.ts';
 import type { FakeAfe } from './fake-afe.ts';
@@ -16,9 +16,9 @@ export function note(id: string, over: Partial<Note> = {}): Note {
 	return parsed.value;
 }
 
-/** Puts a library in the database store before the page opens. */
+/** Puts a library in the database (and its private copies) before the page opens. */
 export async function seed(fake: FakeAfe, library: Partial<Snapshot> & { notes: Note[] }) {
-	const store = new DatabaseStore(fake.data);
+	const store = new Places(fake.data, (root) => (root === 'own' ? fake.own : fake.folder));
 	let snap: Snapshot = { notes: [], groups: library.groups ?? [], tags: library.tags ?? [] };
 	for (const group of snap.groups) await store.apply({ op: 'put-group', group });
 	for (const n of library.notes) {

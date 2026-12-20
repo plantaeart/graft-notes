@@ -12,10 +12,8 @@
 		type AfeContext
 	} from '$afe';
 	import { folderOf } from '../../core/afe-files.ts';
-	import { openActive } from '../../core/agent.ts';
+	import { openPlaces } from '../../core/agent.ts';
 	import { DraftKind, draftTargets } from '../../core/draft.ts';
-	import { FilesStore } from '../../core/files-store.ts';
-	import { DatabaseStore } from '../../core/database-store.ts';
 	import {
 		GroupDelete,
 		createGroup,
@@ -25,14 +23,16 @@
 		mergeTag,
 		removeNote,
 		renameGroup,
+		restoreNote,
+		trashNote,
 		upsertNote,
 		type Edit
 	} from '../../core/library.ts';
-	import { moveNotes, previewMove, type MovePreview } from '../../core/move.ts';
-	import { newId, normalizeTag, saveNote, uniqueTags, type Note, type Snapshot } from '../../core/note.ts';
+	import { PRIVATE_PLACE, needsMirror, newId, normalizeTag, saveNote, uniqueTags, type Note, type Snapshot } from '../../core/note.ts';
+	import type { Places } from '../../core/places.ts';
 	import { SortKey, searchNotes } from '../../core/query.ts';
-	import { writableRoots, writeSettings, type Root, type Settings } from '../../core/settings.ts';
-	import { StoreKind, applyAll, type NotesStore, type Problem } from '../../core/store.ts';
+	import { writePlace, type Place } from '../../core/settings.ts';
+	import { applyAll, type Problem } from '../../core/store.ts';
 	import NoteFields from './note-fields.svelte';
 
 	let { afe }: { props?: Record<string, unknown>; afe: AfeContext } = $props();
@@ -48,12 +48,16 @@
 
 	let loading = $state(true);
 	let failure = $state('');
-	let store: NotesStore | undefined;
-	let settings = $state<Settings>({ store: StoreKind.Database });
+	let store: Places | undefined;
+	let places = $state<Place[]>([]);
+	let place = $state(PRIVATE_PLACE);
 	let fellBack = $state(false);
-	let roots = $state<Root[]>([]);
+	/** The cause when the folder of this place cannot be read: its notes show as a read-only copy (R6). */
+	let unreadable = $state('');
 	let snapshot = $state<Snapshot>(empty());
 	let problems = $state<Problem[]>([]);
+	let placeProblems = $state<Problem[]>([]);
+	let trashOpen = $state(false);
 
 	let query = $state('');
 	let groupFilter = $state(ALL);
@@ -68,8 +72,13 @@
 		a.title === b.title && a.body === b.body && a.groupId === b.groupId && a.tags.join('\n') === b.tags.join('\n');
 	const dirty = $derived(form !== null && !sameFields(form, form.base));
 
+	const here = $derived(snapshot.notes.filter((n) => n.place === place));
+	const live = $derived(here.filter((n) => !n.trashedAt));
+	const trashed = $derived(here.filter((n) => n.trashedAt).sort((a, b) => Date.parse(b.trashedAt!) - Date.parse(a.trashedAt!)));
+	const missing = $derived(place === PRIVATE_PLACE ? here.filter(needsMirror).length : 0);
+	const readOnly = $derived(unreadable !== '');
 	const shown = $derived(
-		searchNotes(snapshot, {
+		searchNotes({ ...snapshot, notes: live }, {
 			query,
 			groupId: groupFilter === ALL ? undefined : groupFilter === NONE ? null : groupFilter,
 			tag: tagFilter === ALL ? undefined : tagFilter,
@@ -80,22 +89,42 @@
 	const stamp = (iso: string) => new Date(iso).toLocaleString(afe.locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 	async function open_() {
-		const granted = await afe.files.roots();
-		roots = granted;
-		const active = await openActive({ data: afe.data, roots: granted, filesOf: (id) => folderOf(afe.files, id) });
-		store = active.store;
-		settings = active.settings;
-		fellBack = active.fellBack;
+		const opened = await openPlaces({
+			data: afe.data,
+			roots: await afe.files.roots(),
+			filesOf: (id) => folderOf(afe.files, id),
+			privateLabel: afe.t('notes.place.private'),
+			warn: (cause) => afe.toast(afe.t('notes.mirror.failed', { error: cause }), { tone: 'warning' })
+		});
+		store = opened.store;
+		places = opened.places;
+		place = opened.place;
+		fellBack = opened.fellBack;
 		await refresh();
 	}
 
-	/** Reads the store again. The editor keeps its text: a refresh only replaces the list (R7). */
+	/** The database as it is now; the editor keeps its text: a refresh only replaces the list (R7). */
+	async function reload() {
+		if (!store) return;
+		const loaded = await store.load();
+		snapshot = loaded.snapshot;
+		problems = loaded.problems;
+	}
+
+	/** Brings the place up to date, then shows it: the copies of the private place are caught up, a granted folder is read (S-NOTES-002 R4, R5). */
 	async function refresh() {
 		if (!store) return;
 		try {
-			const loaded = await store.load();
-			snapshot = loaded.snapshot;
-			problems = loaded.problems;
+			if (place === PRIVATE_PLACE) {
+				unreadable = '';
+				placeProblems = [];
+				await store.catchUp();
+			} else {
+				const synced = await store.syncPlace(place);
+				unreadable = synced.unreadable ?? '';
+				placeProblems = synced.problems;
+			}
+			await reload();
 			failure = '';
 		} catch (err) {
 			failure = message(err);
@@ -130,7 +159,7 @@
 		if (!store) return false;
 		try {
 			await applyAll(store, edit.changes);
-			snapshot = edit.snapshot;
+			await reload();
 			return true;
 		} catch (err) {
 			afe.toast(message(err), { tone: 'danger' });
@@ -182,12 +211,34 @@
 		if (await commit(copy.value)) show(copy.value.note);
 	}
 
-	let deleting = $state<Note | null>(null);
-	async function confirmDelete() {
-		const note = deleting;
-		deleting = null;
-		if (!note) return;
-		if (await commit(removeNote(snapshot, note.id)) && form?.origin?.id === note.id) form = null;
+	/** Delete moves a note to the trash of its place: no question, the user can restore it (R7). */
+	async function trash() {
+		const id = form?.origin?.id;
+		if (!id) return;
+		if (await commit(trashNote(snapshot, id, new Date().toISOString()))) {
+			form = null;
+			afe.toast(afe.t('notes.trash.moved'), { tone: 'success' });
+		}
+	}
+
+	async function restore(id: string) {
+		await commit(restoreNote(snapshot, id));
+	}
+
+	/** Removing for good is the one step that asks (R7, I1). */
+	let purging = $state<Note[] | null>(null);
+	async function confirmPurge() {
+		const notes = purging;
+		purging = null;
+		if (!notes?.length) return;
+		let snap = snapshot;
+		const changes: Edit['changes'] = [];
+		for (const n of notes) {
+			const edit = removeNote(snap, n.id);
+			snap = edit.snapshot;
+			changes.push(...edit.changes);
+		}
+		if (await commit({ snapshot: snap, changes }) && form?.origin && notes.some((n) => n.id === form!.origin!.id)) form = null;
 	}
 
 	// Groups
@@ -269,62 +320,60 @@
 		}
 	}
 
-	// Storage (S-NOTES-002)
-	const storeOf = (kind: string, root?: string): NotesStore =>
-		kind === StoreKind.Files && root ? new FilesStore(folderOf(afe.files, root), afe.data) : new DatabaseStore(afe.data);
-	const writable = $derived(writableRoots(roots));
-	let choice = $state<string>(StoreKind.Database);
-	let rootChoice = $state('');
+	// Places (S-NOTES-002)
+	const otherPlaces = $derived(places.filter((p) => p.id !== place).map((p) => ({ value: p.id, label: p.label })));
+	let placeChoice = $state(PRIVATE_PLACE);
+	// The select follows the place; a change the user cancels (Keep editing) puts it back.
 	$effect(() => {
-		choice = settings.store;
-		rootChoice = settings.root ?? '';
+		if (discarding === null) placeChoice = place;
 	});
-	const storageOptions = $derived([
-		{ value: StoreKind.Database, label: afe.t('notes.storage.database') },
-		...(writable.length ? [{ value: StoreKind.Files, label: afe.t('notes.storage.files') }] : [])
-	]);
-	let moving = $state<{ settings: Settings; preview: MovePreview; error: string; busy: boolean } | null>(null);
+	let target = $state('');
+	$effect(() => {
+		if (!otherPlaces.some((o) => o.value === target)) target = otherPlaces[0]?.value ?? '';
+	});
 
-	async function proposeMove(kind: string, root: string) {
-		const target: Settings = kind === StoreKind.Files ? { store: StoreKind.Files, root: root || writable[0]?.id } : { store: StoreKind.Database };
-		if (target.store === settings.store && target.root === settings.root) return;
+	function choose(next: string) {
+		if (next === place) return;
+		leaving(async () => {
+			form = null;
+			trashOpen = false;
+			place = next;
+			groupFilter = tagFilter = ALL;
+			await writePlace(afe.data, next);
+			await refresh();
+		});
+	}
+
+	async function transfer(kind: 'copy' | 'move') {
+		const note = snapshot.notes.find((n) => n.id === form?.origin?.id);
+		if (!store || !note || !target) return;
 		try {
-			const there = (await storeOf(target.store, target.root).load()).snapshot;
-			moving = { settings: target, preview: previewMove(snapshot, there), error: '', busy: false };
+			if (kind === 'copy') await store.copyTo(note, target);
+			else {
+				await store.moveTo(note, target);
+				form = null;
+			}
+			await reload();
+			afe.toast(afe.t(kind === 'copy' ? 'notes.transfer.copied' : 'notes.transfer.moved'), { tone: 'success' });
 		} catch (err) {
 			afe.toast(message(err), { tone: 'danger' });
-			choice = settings.store;
+			await reload();
 		}
 	}
-	function cancelMove() {
-		moving = null;
-		choice = settings.store;
-		rootChoice = settings.root ?? '';
-	}
-	async function confirmMove() {
-		if (!moving) return;
-		const target = moving.settings;
-		moving.busy = true;
-		const dest = storeOf(target.store, target.root);
-		const done = await moveNotes({ snapshot, dest, activate: () => writeSettings(afe.data, target) });
-		if (!moving) return;
-		if (!done.ok) {
-			moving.busy = false;
-			moving.error = done.error;
-			return;
-		}
-		moving = null;
-		store = dest;
-		settings = target;
-		fellBack = false;
-		await refresh();
-		afe.toast(afe.t('notes.storage.moved'), { tone: 'success' });
+
+	async function rebuild() {
+		if (!store) return;
+		const done = await store.catchUp({ rebuild: true });
+		await reload();
+		afe.toast(afe.t('notes.mirror.rebuilt', { count: done.written }), { tone: done.failed ? 'warning' : 'success' });
 	}
 
 	const reasons = (code: string) => afe.t(`notes.problems.${code}`);
+	const allProblems = $derived([...problems, ...placeProblems]);
 
 	const targets = $derived(
 		draftTargets({
+			place,
 			snapshot: () => snapshot,
 			commit: async (edit) => {
 				if (!(await commit(edit))) throw new Error(afe.t('notes.draft.writeFailed'));
@@ -344,38 +393,34 @@
 	<header class="top">
 		<div class="actions">
 			<DraftAgentButton {afe} {targets} focus={DraftKind.Note} />
-			<BaseButton variant="primary" icon="file-text" onclick={() => leaving(() => show(null))}>{afe.t('notes.new')}</BaseButton>
+			<BaseButton variant="primary" icon="file-text" disabled={readOnly || trashOpen} onclick={() => leaving(() => show(null))}>{afe.t('notes.new')}</BaseButton>
 		</div>
 	</header>
 
 	{#if failure}<BaseAlert tone="danger">{failure}</BaseAlert>{/if}
-	{#if fellBack}<BaseAlert tone="warning">{afe.t('notes.storage.fellBack')}</BaseAlert>{/if}
-	{#if problems.length}
-		<BaseAlert tone="warning" title={afe.t('notes.problems.title', { count: problems.length })}>
+	{#if fellBack}<BaseAlert tone="warning">{afe.t('notes.place.fellBack')}</BaseAlert>{/if}
+	{#if readOnly}<BaseAlert tone="warning">{afe.t('notes.place.unreadable', { cause: unreadable })}</BaseAlert>{/if}
+	{#if allProblems.length}
+		<BaseAlert tone="warning" title={afe.t('notes.problems.title', { count: allProblems.length })}>
 			<ul class="problems">
-				{#each problems as problem (problem.path)}
+				{#each allProblems as problem (problem.path)}
 					<li><code>{problem.path}</code>: {reasons(problem.reason)}</li>
 				{/each}
 			</ul>
 		</BaseAlert>
 	{/if}
 
-	<div class="storage" role="group" aria-label={afe.t('notes.storage.label')}>
-		<BaseSelect
-			label={afe.t('notes.storage.label')}
-			options={storageOptions}
-			bind:value={choice}
-			onchange={(v) => proposeMove(v, rootChoice)}
-		/>
-		{#if choice === StoreKind.Files && writable.length > 1}
-			<BaseSelect
-				label={afe.t('notes.storage.folder')}
-				options={writable.map((r) => ({ value: r.id, label: r.label }))}
-				bind:value={rootChoice}
-				onchange={(v) => proposeMove(StoreKind.Files, v)}
-			/>
+	<div class="storage" role="group" aria-label={afe.t('notes.place.label')}>
+		{#if places.length > 1}
+			<BaseSelect label={afe.t('notes.place.label')} options={places.map((p) => ({ value: p.id, label: p.label }))} bind:value={placeChoice} onchange={choose} />
 		{/if}
-		{#if !writable.length}<p class="hint">{afe.t('notes.storage.noFolder')}</p>{/if}
+		<BaseButton variant="secondary" icon="trash-2" onclick={() => (trashOpen = !trashOpen)}>
+			{trashOpen ? afe.t('notes.trash.back') : afe.t('notes.trash.show', { count: trashed.length })}
+		</BaseButton>
+		{#if place === PRIVATE_PLACE}
+			{#if missing}<span class="hint">{afe.t('notes.mirror.missing', { count: missing })}</span>{/if}
+			<BaseButton variant="secondary" onclick={rebuild}>{afe.t('notes.mirror.rebuild')}</BaseButton>
+		{/if}
 	</div>
 
 	<div class="tools">
@@ -405,23 +450,45 @@
 
 	<div class="cols">
 		<div class="list">
-			{#if loading}
-				<p class="hint">{afe.t('notes.loading')}</p>
-			{:else if !shown.length}
-				<p class="hint">{snapshot.notes.length ? afe.t('notes.emptyFiltered') : afe.t('notes.empty')}</p>
-			{/if}
-			<ul aria-label={afe.t('notes.list')}>
-				{#each shown as note (note.id)}
-					<li>
-						<button class="row" class:current={form?.origin?.id === note.id} aria-current={form?.origin?.id === note.id} onclick={() => leaving(() => show(note))}>
-							<strong>{note.title}</strong>
-							<span class="meta">
-								{groupName(note.groupId)} · {stamp(note.updatedAt)}{#if note.tags.length} · {note.tags.join(', ')}{/if}
+			{#if trashOpen}
+				{#if !trashed.length}
+					<p class="hint">{afe.t('notes.trash.empty')}</p>
+				{:else}
+					<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [...trashed])}>{afe.t('notes.trash.emptyAll')}</BaseButton>
+				{/if}
+				<ul aria-label={afe.t('notes.trash.list')}>
+					{#each trashed as note (note.id)}
+						<li class="trashed">
+							<span class="row">
+								<strong>{note.title}</strong>
+								<span class="meta">{stamp(note.trashedAt!)}</span>
 							</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
+							<span class="buttons">
+								<BaseButton variant="secondary" disabled={readOnly} onclick={() => restore(note.id)}>{afe.t('notes.trash.restore')}</BaseButton>
+								<BaseButton variant="danger" disabled={readOnly} onclick={() => (purging = [note])}>{afe.t('notes.trash.deleteForever')}</BaseButton>
+							</span>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				{#if loading}
+					<p class="hint">{afe.t('notes.loading')}</p>
+				{:else if !shown.length}
+					<p class="hint">{live.length ? afe.t('notes.emptyFiltered') : afe.t('notes.empty')}</p>
+				{/if}
+				<ul aria-label={afe.t('notes.list')}>
+					{#each shown as note (note.id)}
+						<li>
+							<button class="row" class:current={form?.origin?.id === note.id} aria-current={form?.origin?.id === note.id} onclick={() => leaving(() => show(note))}>
+								<strong>{note.title}</strong>
+								<span class="meta">
+									{groupName(note.groupId)} · {stamp(note.updatedAt)}{#if note.tags.length} · {note.tags.join(', ')}{/if}
+								</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</div>
 
 		<div class="editor">
@@ -433,13 +500,18 @@
 				<NoteFields {afe} bind:value={form} groups={snapshot.groups} />
 				{#if dirty}<BaseBadge tone="warning">{afe.t('notes.editor.unsaved')}</BaseBadge>{/if}
 				<div class="buttons">
-					<BaseButton variant="primary" loading={saving} onclick={save}>{afe.t('notes.save')}</BaseButton>
-					<BaseButton variant="secondary" disabled={!form.origin || dirty} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
-					<BaseButton variant="danger" disabled={!form.origin} onclick={() => (deleting = snapshot.notes.find((n) => n.id === form?.origin?.id) ?? form?.origin ?? null)}>
-						{afe.t('notes.delete')}
-					</BaseButton>
+					<BaseButton variant="primary" loading={saving} disabled={readOnly} onclick={save}>{afe.t('notes.save')}</BaseButton>
+					<BaseButton variant="secondary" disabled={!form.origin || dirty || readOnly} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
+					<BaseButton variant="danger" disabled={!form.origin || readOnly} onclick={trash}>{afe.t('notes.delete')}</BaseButton>
 					<BaseButton variant="ghost" onclick={() => leaving(() => (form = null))}>{afe.t('notes.close')}</BaseButton>
 				</div>
+				{#if form.origin && otherPlaces.length}
+					<div class="buttons">
+						<BaseSelect label={afe.t('notes.transfer.to')} options={otherPlaces} bind:value={target} />
+						<BaseButton variant="secondary" disabled={dirty} onclick={() => transfer('copy')}>{afe.t('notes.transfer.copy')}</BaseButton>
+						<BaseButton variant="secondary" disabled={dirty || readOnly} onclick={() => transfer('move')}>{afe.t('notes.transfer.move')}</BaseButton>
+					</div>
+				{/if}
 			{:else}
 				<p class="hint">{afe.t('notes.editor.none')}</p>
 			{/if}
@@ -447,11 +519,11 @@
 	</div>
 </div>
 
-<BaseDialog open={deleting !== null} title={afe.t('notes.deleteTitle')} onclose={() => (deleting = null)}>
-	{#if deleting}<p>{afe.t('notes.deleteBody', { title: deleting.title })}</p>{/if}
+<BaseDialog open={purging !== null} title={afe.t('notes.trash.purgeTitle')} onclose={() => (purging = null)}>
+	{#if purging}<p>{afe.t('notes.trash.purgeBody', { count: purging.length })}</p>{/if}
 	{#snippet actions()}
-		<BaseButton variant="secondary" onclick={() => (deleting = null)}>{afe.t('notes.cancel')}</BaseButton>
-		<BaseButton variant="danger" onclick={confirmDelete}>{afe.t('notes.delete')}</BaseButton>
+		<BaseButton variant="secondary" onclick={() => (purging = null)}>{afe.t('notes.cancel')}</BaseButton>
+		<BaseButton variant="danger" onclick={confirmPurge}>{afe.t('notes.trash.deleteForever')}</BaseButton>
 	{/snippet}
 </BaseDialog>
 
@@ -529,23 +601,6 @@
 	</div>
 </BaseDialog>
 
-<BaseDialog
-	open={moving !== null}
-	title={afe.t('notes.storage.moveTitle', { store: moving?.settings.store === StoreKind.Files ? afe.t('notes.storage.files') : afe.t('notes.storage.database') })}
-	onclose={cancelMove}
->
-	{#if moving}
-		<p>{afe.t('notes.storage.preview', { notes: moving.preview.notes, groups: moving.preview.groups, tags: moving.preview.tags })}</p>
-		{#if moving.preview.overwrites}<p>{afe.t('notes.storage.overwrites', { count: moving.preview.overwrites })}</p>{/if}
-		<p class="hint">{afe.t('notes.storage.keepsOld')}</p>
-		{#if moving.error}<BaseAlert tone="danger">{afe.t('notes.storage.failed', { error: moving.error })}</BaseAlert>{/if}
-	{/if}
-	{#snippet actions()}
-		<BaseButton variant="secondary" onclick={cancelMove}>{afe.t('notes.cancel')}</BaseButton>
-		<BaseButton variant="primary" loading={moving?.busy} onclick={confirmMove}>{afe.t('notes.storage.move')}</BaseButton>
-	{/snippet}
-</BaseDialog>
-
 <style>
 	.notes {
 		display: flex;
@@ -575,6 +630,22 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
+	}
+	.trashed {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--afe-border);
+		border-radius: var(--afe-radius);
+		background: var(--afe-surface);
+	}
+	.trashed .row {
+		border: 0;
+		padding: 0;
+		width: auto;
 	}
 	.storage,
 	.tools {

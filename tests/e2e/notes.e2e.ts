@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { groupCountsBlock, tagCountsBlock } from '../../core/agent.ts';
-import { DatabaseStore } from '../../core/database-store.ts';
+import { Places } from '../../core/places.ts';
 import type { Data } from '../../core/store.ts';
 import { GRAFT_ID, VAULT_DIR } from './env.ts';
-import { AUTH, dataRows, login, openNotes, reset, vaultFiles } from './helpers.ts';
+import { AUTH, dataRows, login, openNotes, privateFiles, reset, vaultFiles } from './helpers.ts';
 
-test.afterEach(async ({ request }) => reset(request));
+test.afterEach(async ({ request }) => {
+	await reset(request);
+	for (const f of Object.keys(vaultFiles())) rmSync(join(VAULT_DIR, f), { force: true });
+});
 
 const pick = async (page: Page, select: string, option: string) => {
 	await page.getByRole('combobox', { name: select, exact: true }).click();
@@ -28,7 +31,7 @@ async function createNote(page: Page, title: string, body: string, tags: string[
 	await expect(row(page, title)).toBeVisible();
 }
 
-test('T-NOTES-E2E-001 a tagged note survives a reload, is found by search, and is deleted only after confirmation', async ({ page, request }) => {
+test('T-NOTES-E2E-001 a tagged note survives a reload, is found by search, goes to the trash at once, and is removed for good only after confirmation', async ({ page, request }) => {
 	await login(page);
 	await openNotes(page);
 	await createNote(page, 'Heron sighting', 'Saw a grey heron at the pond', ['Birds', 'Spring']);
@@ -48,59 +51,86 @@ test('T-NOTES-E2E-001 a tagged note survives a reload, is found by search, and i
 	await pick(page, 'Filter by tag', 'All');
 	await page.getByRole('searchbox', { name: 'Search notes' }).fill('heron');
 
-	// Delete: the note stays while the confirmation is open or cancelled, and goes once confirmed.
+	// Delete goes to the trash with no question: the list is empty, the row stays, and the trash has it.
 	await row(page, 'Heron sighting').click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
-	const ask = page.getByRole('dialog', { name: 'Delete this note?' });
-	await ask.getByRole('button', { name: 'Cancel' }).click();
-	await expect(row(page, 'Heron sighting')).toBeVisible();
-	expect(await dataRows(request, 'notes')).toHaveLength(2);
-	await page.getByRole('button', { name: 'Delete', exact: true }).click();
-	await ask.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(list(page).getByRole('listitem')).toHaveCount(0);
+	expect(await dataRows(request, 'notes')).toHaveLength(2);
+	await page.getByRole('button', { name: 'Trash (1)' }).click();
+	const ask = page.getByRole('dialog', { name: 'Delete permanently?' });
+	await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+	await ask.getByRole('button', { name: 'Cancel' }).click();
+	expect(await dataRows(request, 'notes')).toHaveLength(2);
+	await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+	await ask.getByRole('button', { name: 'Delete permanently', exact: true }).click();
 	await expect.poll(async () => (await dataRows(request, 'notes')).length).toBe(1);
+	await page.getByRole('button', { name: 'Back to notes' }).click();
 	await page.getByRole('searchbox', { name: 'Search notes' }).fill('');
 	await expect(row(page, 'Tax papers')).toBeVisible();
 });
 
-const stored = (request: Parameters<typeof dataRows>[0]) => dataRows(request, 'settings');
-
-test('T-NOTES-E2E-002 a note written in the database moves to files, survives a reload, is edited in files mode, and the agent sees the active store', async ({ page, request }) => {
+test('T-NOTES-E2E-002 a saved note has its Markdown copy in the private folder, Files… of the Graft shows it, a delete moves the file to trash, and a permanent delete removes it', async ({ page, request }) => {
 	await login(page);
 	await openNotes(page);
 	await createNote(page, 'Café menu', '# Starters\n\n* soup `daily`', ['food']);
 
-	// The vault is granted read-write, so the files option is offered. The preview comes first and writes nothing.
-	await page.getByRole('combobox', { name: 'Storage', exact: true }).click();
-	await expect(page.getByRole('option')).toHaveText(['My notes in AFE', 'Markdown files in a folder']);
-	await page.getByRole('option', { name: 'Markdown files in a folder' }).click();
-	const preview = page.getByRole('dialog', { name: /Move your notes to/ });
-	await expect(preview).toContainText('1 notes, 0 groups and 1 tags will be copied.');
-	expect(Object.keys(vaultFiles())).toEqual([]);
-	await preview.getByRole('button', { name: 'Move notes' }).click();
-	await expect(preview).toBeHidden();
-	const files = vaultFiles();
-	expect(Object.keys(files)).toHaveLength(1);
-	const [name] = Object.keys(files);
-	expect(name).toMatch(/^cafe-menu-n[a-z0-9]+\.md$/);
-	expect(files[name]).toContain('title: "Café menu"');
-	expect(files[name]).toContain('# Starters\n\n* soup `daily`');
+	const copy = () => Object.entries(privateFiles());
+	await expect.poll(() => copy().map(([name]) => name)).toEqual([expect.stringMatching(/^notes\/cafe-menu-n[a-z0-9]+\.md$/)]);
+	expect(copy()[0][1]).toContain('title: "Café menu"');
+	expect(copy()[0][1]).toContain('# Starters\n\n* soup `daily`');
 
-	// The agent's tools read the same rows: the active store is the files one.
-	expect((await stored(request)).map((r) => r.value)).toEqual([expect.objectContaining({ store: 'files' })]);
+	// The user finds it from the Graft's page.
+	const nav = page.getByRole('navigation', { name: 'Chats' });
+	await nav.getByRole('button', { name: 'Modules', exact: true }).click();
+	await nav.getByRole('dialog', { name: 'Modules', exact: true }).getByRole('button', { name: 'Grafts', exact: true }).click();
+	await page.getByRole('group', { name: /graft-notes/ }).getByRole('button', { name: /^Actions for/ }).click();
+	await page.getByRole('menuitem', { name: 'Files…' }).click();
+	await expect(page.getByRole('dialog', { name: /^Files of/ }).getByText('notes', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
 
-	await page.reload();
+	// Edited: the copy follows; deleted: it moves to trash/; deleted for good: it is gone with its row.
 	await openNotes(page);
-	await expect(page.getByRole('combobox', { name: 'Storage', exact: true })).toContainText('Markdown files in a folder');
-	await expect(row(page, 'Café menu')).toBeVisible();
-
-	// Edited in files mode: the file changes, no database note is made.
 	await row(page, 'Café menu').click();
 	await page.getByRole('textbox', { name: 'Note', exact: true }).fill('# Starters\n\n* soup `daily`\n* bread');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect.poll(() => readFileSync(join(VAULT_DIR, name), 'utf8')).toContain('* bread');
-	expect(await dataRows(request, 'notes')).toHaveLength(1);
-	expect(readFileSync(join(VAULT_DIR, name), 'utf8')).toContain('title: "Café menu"');
+	await expect.poll(() => copy()[0]?.[1]).toContain('* bread');
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect.poll(() => copy().map(([name]) => name.split('/')[0])).toEqual(['trash']);
+	await page.getByRole('button', { name: 'Trash (1)' }).click();
+	await page.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+	await page.getByRole('dialog', { name: 'Delete permanently?' }).getByRole('button', { name: 'Delete permanently', exact: true }).click();
+	await expect.poll(() => copy()).toEqual([]);
+	expect(await dataRows(request, 'notes')).toHaveLength(0);
+});
+
+test('T-NOTES-E2E-004 a note file in a granted folder is listed, an edit rewrites that file, and a note copied to the private place is in it', async ({ page, request }) => {
+	const file = join(VAULT_DIR, 'ideas.md');
+	writeFileSync(
+		file,
+		'---\nid: "nvault1"\ntitle: "Vault idea"\ngroup: "Projects"\ntags: ["idea"]\ncreatedAt: "2026-01-01T00:00:00.000Z"\nupdatedAt: "2026-01-01T00:00:00.000Z"\n---\n\nfirst words'
+	);
+	await login(page);
+	await openNotes(page);
+	await pick(page, 'Place', 'Vault');
+	await expect(row(page, 'Vault idea')).toBeVisible();
+	await expect(row(page, 'Vault idea')).toContainText('Projects');
+
+	// An edit goes to the file, where the user put it.
+	await row(page, 'Vault idea').click();
+	await page.getByRole('textbox', { name: 'Note', exact: true }).fill('first words and more');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect.poll(() => readFileSync(file, 'utf8')).toContain('first words and more');
+	expect(Object.keys(vaultFiles())).toEqual(['ideas.md']);
+
+	// Copied to Private: a note with a new id in the private place.
+	await pick(page, 'Other place', 'Private');
+	await page.getByRole('button', { name: 'Copy to', exact: true }).click();
+	await pick(page, 'Place', 'Private');
+	await expect(row(page, 'Vault idea')).toBeVisible();
+	await expect.poll(() => Object.keys(privateFiles())).toEqual([expect.stringMatching(/^notes\/vault-idea-n[a-z0-9]+\.md$/)]);
+	const places = (await dataRows(request, 'notes')).map((r) => r.value.place);
+	expect(places).toHaveLength(2);
+	expect(places).toContain('own');
 });
 
 test('T-NOTES-E2E-003 the Quick tool saves a note, a Draft agent proposal needs approval, and a counts block matches the saved notes', async ({ page, request }) => {
@@ -145,7 +175,9 @@ test('T-NOTES-E2E-003 the Quick tool saves a note, a Draft agent proposal needs 
 
 	// A chat reply with the counts block the notes-visualize skill writes: it matches what is saved.
 	const data = await httpData(request);
-	const store = new DatabaseStore(data);
+	const store = new Places(data, () => {
+		throw new Error('no folder is read here');
+	});
 	const labels = { title: 'Notes by tag', tag: 'Tag', notes: 'Notes' };
 	const block = await tagCountsBlock(store, { chart: false, labels });
 	expect(await groupCountsBlock(store, { chart: false, labels: { title: 'Notes by group', group: 'Group', notes: 'Notes', ungrouped: 'Ungrouped' } })).toContain('Ungrouped');

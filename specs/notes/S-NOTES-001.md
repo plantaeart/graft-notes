@@ -12,6 +12,7 @@ refs:
 related:
   - S-NOTES-002
   - S-NOTES-003
+  - S-NOTES-004
 tests:
   - T-NOTES-UNIT-001
   - T-NOTES-UNIT-002

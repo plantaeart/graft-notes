@@ -62,6 +62,14 @@ function only(value: unknown, keys: readonly string[], explain: DraftArgs['expla
 	return value;
 }
 
+const NAMES_MAX = 100;
+
+/** The names a proposal should reuse, most used first (then A to Z), at most `NAMES_MAX`, as a sentence for the agent (S-NOTES-003 R6). */
+function reuseHint(what: 'groups' | 'tags', names: readonly string[], use: (name: string) => number): string {
+	const top = [...names].sort((a, b) => use(b) - use(a) || a.localeCompare(b)).slice(0, NAMES_MAX);
+	return top.length ? ` Existing ${what} (reuse them first): ${top.join(', ')}.` : '';
+}
+
 export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 	const { snapshot, commit, explain } = args;
 	const groupName = (snap: Snapshot, id: string | null) => (id ? (snap.groups.find((g) => g.id === id)?.name ?? null) : null);
@@ -129,10 +137,14 @@ export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 		await run(addTag(snap, value.name));
 	}
 
+	const live = snapshot().notes.filter((n) => !n.trashedAt);
+	const groupsHint = reuseHint('groups', snapshot().groups.map((g) => g.name), (name) => live.filter((n) => groupName(snapshot(), n.groupId) === name).length);
+	const tagsHint = reuseHint('tags', snapshot().tags, (tag) => live.filter((n) => n.tags.includes(tag)).length);
 	return [
 		{
 			kind: DraftKind.Note,
 			...args.labels.note,
+			description: `${args.labels.note.description}${groupsHint}${tagsHint}`,
 			schema: noteSchema,
 			items: snapshot()
 				.notes.filter((n) => n.place === (args.place ?? PRIVATE_PLACE) && !n.trashedAt)
@@ -144,6 +156,7 @@ export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 		{
 			kind: DraftKind.Group,
 			...args.labels.group,
+			description: `${args.labels.group.description}${groupsHint}`,
 			schema: groupSchema,
 			items: snapshot().groups.map((g) => ({ name: g.id, value: { name: g.name } })),
 			save: (name, value) => saveGroupItem(name, value),
@@ -153,6 +166,7 @@ export function draftTargets(args: DraftArgs): DraftTargetShape[] {
 		{
 			kind: DraftKind.Tag,
 			...args.labels.tag,
+			description: `${args.labels.tag.description}${tagsHint}`,
 			schema: tagSchema,
 			items: snapshot().tags.map((t) => ({ name: t, value: { name: t } })),
 			save: (name, value) => saveTagItem(name, value),

@@ -22,6 +22,8 @@
 		"filter": { "group": "Filter by group", "tag": "Filter by tag", "all": "All" },
 		"sort": { "label": "Sort by", "updated": "Last updated", "created": "Created", "title": "Title" },
 		"editor": {
+			"newTag": "New tag",
+			"tagsPlaceholder": "Pick saved tags",
 			"create": "New note",
 			"edit": "Edit note",
 			"none": "Pick a note, or create a new one.",
@@ -37,6 +39,15 @@
 			"unsaved": "Unsaved changes"
 		},
 		"groups": {
+			"defaultName": "New group",
+			"newLine": "+ New group",
+			"nameLabel": "Group name",
+			"createShort": "Create",
+			"created": "Group created",
+			"list": "Groups",
+			"deleteNamed": "Delete group {name}",
+			"count": "{count} notes",
+			"none": "No group yet.",
 			"manage": "Manage groups",
 			"newName": "New group",
 			"create": "Create group",
@@ -48,7 +59,7 @@
 			"deleteChoose": "This group has {count} notes. Choose what happens to them.",
 			"deleteChoice": "What happens to the notes",
 			"toUngrouped": "Move them to Ungrouped",
-			"deleteNotes": "Delete the notes",
+			"deleteNotes": "Move the notes to the trash",
 			"deleteEmpty": "The group has no notes."
 		},
 		"tags": {
@@ -65,6 +76,7 @@
 		"mirror": {"failed": "The note is saved, but its Markdown copy could not be written: {error}", "missing": "{count} Markdown copies are missing or out of date.", "rebuild": "Rebuild copies", "rebuilt": "{count} copies written"},
 		"trash": {"show": "Trash ({count})", "back": "Back to notes", "list": "Trash", "empty": "The trash is empty.", "moved": "Moved to the trash", "restore": "Restore", "deleteForever": "Delete permanently", "emptyAll": "Empty trash", "purgeTitle": "Delete permanently?", "purgeBody": "{count} notes will be removed for good, with their files. This cannot be undone."},
 		"transfer": {"to": "Other place", "copy": "Copy to", "move": "Move to", "copied": "Note copied", "moved": "Note moved"},
+		"columns": {"notes": "Notes", "note": "Note", "notesLabel": "Note list", "noteLabel": "Note editor"},
 		"problems": {
 			"title": "{count} files could not be used",
 			"frontmatter": "the header at the top is not valid",

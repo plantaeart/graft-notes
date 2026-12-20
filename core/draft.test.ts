@@ -67,3 +67,33 @@ test('Draft targets: a change that breaks the rules is refused and writes nothin
 	await assert.rejects(kind(DraftKind.Group).save('g2', { name: 'work' }, 'create'), /exists/);
 	assert.equal(committed.length, 0);
 });
+
+test('T-NOTES-UNIT-017 the descriptions name the groups and tags that exist, most used first, and a proposal naming one in another case reuses it', async () => {
+	const { kind, committed, snap } = setup();
+	const note = kind(DraftKind.Note).description;
+	assert.match(note, /Existing groups \(reuse them first\): Work\./);
+	assert.match(note, /Existing tags \(reuse them first\): old, x\./, 'old is on a note, x is on none: most used first');
+	assert.match(kind(DraftKind.Group).description, /Existing groups \(reuse them first\): Work\./);
+	assert.doesNotMatch(kind(DraftKind.Group).description, /Existing tags/);
+	assert.match(kind(DraftKind.Tag).description, /Existing tags \(reuse them first\): old, x\./);
+
+	// At most 100 of each.
+	const many = Array.from({ length: 150 }, (_, i) => `t${String(i).padStart(3, '0')}`);
+	const big = draftTargets({
+		snapshot: () => ({ groups: [], notes: [], tags: many }),
+		commit: async () => {},
+		clock: () => ({ now: T, newGroupId: () => 'g' }),
+		labels: { note: { label: 'N', description: 'd' }, group: { label: 'G', description: 'd' }, tag: { label: 'T', description: 'd' } },
+		explain: (c) => c
+	}).find((t) => t.kind === DraftKind.Tag)!;
+	assert.match(big.description, /t099\./);
+	assert.doesNotMatch(big.description, /t100/);
+
+	// Another case or stray spaces are the same group and tag: nothing new is made.
+	await kind(DraftKind.Note).save('c', { title: 'Reuse', group: 'WORK', tags: ['OLD ', ' X'] }, 'create');
+	assert.deepEqual(snap().groups.map((g) => g.name), ['Work']);
+	assert.deepEqual(snap().tags, ['old', 'x']);
+	const made = snap().notes.find((n) => n.id === 'c')!;
+	assert.deepEqual([made.groupId, made.tags], ['g1', ['old', 'x']]);
+	assert.ok(committed.every((e) => e.changes.every((c) => c.op !== 'put-group')));
+});

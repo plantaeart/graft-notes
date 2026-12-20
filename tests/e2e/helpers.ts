@@ -15,7 +15,7 @@ export async function openNotes(page: Page) {
 	const nav = page.getByRole('navigation', { name: 'Chats' });
 	await nav.getByRole('button', { name: 'Modules', exact: true }).click();
 	await nav.getByRole('dialog', { name: 'Modules', exact: true }).getByRole('button', { name: 'Notes', exact: true }).click();
-	await expect(page.getByRole('region', { name: 'Notes', exact: true })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Notes', exact: true }).first()).toBeVisible();
 }
 
 /** The Graft's own rows, as `afe.data` and the agent's `graft_data_*` tools see them (the same HTTP rows). */

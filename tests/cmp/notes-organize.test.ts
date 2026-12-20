@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/svelte';
 import { expect, test } from 'vitest';
 import NotesPage from '../../ui/components/notes-page.svelte';
 import { fakeAfe } from './fake-afe.ts';
-import { button, dialog, note, noteList, seed, titles, user } from './helpers.ts';
+import { button, dialog, groupRows, note, noteList, seed, titles, user } from './helpers.ts';
 
 test('T-NOTES-CMP-002 a group is created, renamed and deleted, and a tag merged, with the list and the open note showing each result', async () => {
 	const fake = fakeAfe();
@@ -26,30 +26,33 @@ test('T-NOTES-CMP-002 a group is created, renamed and deleted, and a tag merged,
 	expect(editorGroup().value).toBe('g1');
 	expect(within(screen.getByRole('list', { name: 'Tags of this note' })).getByText('work')).toBeTruthy();
 
-	// Create a group, then rename the one the open note is in: the list and the editor follow.
+	// Create a group (the dialog closes), then rename the one the open note is in: the rows and the editor follow.
+	await u.click(button('Manage groups'));
+	await u.type(within(dialog('Manage groups')).getByRole('textbox', { name: 'New group' }), 'Home');
+	await u.click(within(dialog('Manage groups')).getByRole('button', { name: 'Create group' }));
+	await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Manage groups' })).toBeNull());
+	expect(fake.data.keys('groups')).toHaveLength(2);
 	await u.click(button('Manage groups'));
 	const groups = dialog('Manage groups');
-	await u.type(within(groups).getByRole('textbox', { name: 'New group' }), 'Home');
-	await u.click(within(groups).getByRole('button', { name: 'Create group' }));
-	await waitFor(() => expect(within(groups).getByRole('combobox', { name: 'Group' }).textContent).toContain('Home'));
-	await u.selectOptions(within(groups).getByRole('combobox', { name: 'Group' }), 'g1');
-	await u.type(within(groups).getByRole('textbox', { name: 'New name' }), 'Job');
-	await u.click(within(groups).getByRole('button', { name: 'Rename group' }));
-	await waitFor(() => expect(rowOf('Plan').textContent).toContain('Job'));
+	await u.click(within(groups).getByRole('button', { name: 'Rename group: Work' }));
+	const rename = within(groups).getByRole('textbox', { name: 'Rename group' });
+	await u.clear(rename);
+	await u.type(rename, 'Job{Enter}');
+	await waitFor(() => expect(groupRows()).toContain('Job (2)'));
 	expect(editorGroup().textContent).toContain('Job');
 	expect(fake.data.keys('groups')).toHaveLength(2);
 
 	// Delete it with its notes moved to Ungrouped: nothing is deleted before the choice is confirmed.
-	await u.click(within(groups).getByRole('button', { name: 'Delete group' }));
+	await u.click(within(groups).getByRole('button', { name: 'Delete group Job' }));
 	const ask = dialog('Delete the group “Job”?');
 	expect(within(ask).getByText('This group has 2 notes. Choose what happens to them.')).toBeTruthy();
 	await u.click(within(ask).getByRole('button', { name: 'Cancel' }));
 	expect(fake.data.keys('groups')).toHaveLength(2);
-	await u.click(within(groups).getByRole('button', { name: 'Delete group' }));
+	await u.click(within(groups).getByRole('button', { name: 'Delete group Job' }));
 	await u.click(within(dialog('Delete the group “Job”?')).getByRole('button', { name: 'Delete group' }));
 	await waitFor(() => expect(fake.data.keys('groups')).toHaveLength(1));
 	expect(titles()).toHaveLength(3);
-	expect(rowOf('Plan').textContent).toContain('Ungrouped');
+	await waitFor(() => expect(groupRows()).toEqual(['Ungrouped (3)']));
 	expect(editorGroup().value).toBe('');
 
 	// Merge a tag: every note, and the open one, shows the new tag once.

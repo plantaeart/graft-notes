@@ -16,7 +16,7 @@ const pick = async (page: Page, select: string, option: string) => {
 	await page.getByRole('combobox', { name: select, exact: true }).click();
 	await page.getByRole('option', { name: option, exact: true }).click();
 };
-const list = (page: Page) => page.getByRole('list', { name: 'Notes', exact: true });
+const list = (page: Page) => page.getByRole('region', { name: 'Note list', exact: true });
 const row = (page: Page, title: string) => list(page).getByRole('button', { name: new RegExp(title) });
 
 async function createNote(page: Page, title: string, body: string, tags: string[] = []) {
@@ -24,8 +24,8 @@ async function createNote(page: Page, title: string, body: string, tags: string[
 	await page.getByRole('textbox', { name: 'Title' }).fill(title);
 	await page.getByRole('textbox', { name: 'Note', exact: true }).fill(body);
 	for (const tag of tags) {
-		await page.getByRole('textbox', { name: 'Tags' }).fill(tag);
-		await page.getByRole('textbox', { name: 'Tags' }).press('Enter');
+		await page.getByRole('textbox', { name: 'New tag' }).fill(tag);
+		await page.getByRole('textbox', { name: 'New tag' }).press('Enter');
 	}
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(row(page, title)).toBeVisible();
@@ -113,7 +113,7 @@ test('T-NOTES-E2E-004 a note file in a granted folder is listed, an edit rewrite
 	await openNotes(page);
 	await pick(page, 'Place', 'Vault');
 	await expect(row(page, 'Vault idea')).toBeVisible();
-	await expect(row(page, 'Vault idea')).toContainText('Projects');
+	await expect(page.getByRole('region', { name: 'Projects (1)' })).toContainText('Vault idea');
 
 	// An edit goes to the file, where the user put it.
 	await row(page, 'Vault idea').click();
@@ -133,14 +133,51 @@ test('T-NOTES-E2E-004 a note file in a granted folder is listed, an edit rewrite
 	expect(places).toContain('own');
 });
 
+test('T-NOTES-E2E-005 a group made in Manage groups and one made in the note form are rows with their notes, a row folds, the text area has a border, and all of it survives a reload', async ({ page }) => {
+	await login(page);
+	await openNotes(page);
+
+	await page.getByRole('button', { name: 'Manage groups', exact: true }).click();
+	const manage = page.getByRole('dialog', { name: 'Manage groups' });
+	await manage.getByRole('textbox', { name: 'New group' }).fill('Work');
+	await manage.getByRole('button', { name: 'Create group' }).click();
+	await expect(manage).toBeHidden();
+	await expect(page.getByText('Group created')).toBeVisible();
+	await createNote(page, 'Plan', 'the plan', []);
+	await pick(page, 'Group', 'Work');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Work (1)' })).toBeVisible();
+
+	// A second group, made while writing the second note.
+	await page.getByRole('button', { name: 'New note', exact: true }).first().click();
+	await page.getByRole('textbox', { name: 'Title' }).fill('Garden');
+	await pick(page, 'Group', '+ New group');
+	const row = page.getByRole('group', { name: 'New group', exact: true });
+	await row.getByRole('textbox', { name: 'Group name' }).fill('Home');
+	await row.getByRole('button', { name: 'Create', exact: true }).click();
+	await expect(row).toBeHidden();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByRole('region', { name: 'Home (1)' })).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Note', exact: true })).toHaveCSS('border-top-width', '1px');
+
+	// A row folds to a bar that opens it again.
+	await page.getByRole('button', { name: 'Fold Home (1)' }).click();
+	await expect(page.getByRole('button', { name: 'Open Home (1)' })).toHaveAttribute('aria-expanded', 'false');
+
+	await page.reload();
+	await openNotes(page);
+	await expect(page.getByRole('region', { name: 'Work (1)' })).toContainText('Plan');
+	await expect(page.getByRole('region', { name: 'Home (1)' })).toContainText('Garden');
+});
+
 test('T-NOTES-E2E-003 the Quick tool saves a note, a Draft agent proposal needs approval, and a counts block matches the saved notes', async ({ page, request }) => {
 	await login(page);
 	// The New note Quick tool, from the home screen.
 	await page.getByRole('region', { name: 'Quick tools' }).getByRole('button', { name: 'New note' }).click();
 	const form = page.getByRole('dialog', { name: 'New note' });
 	await form.getByRole('textbox', { name: 'Title' }).fill('Quick idea');
-	await form.getByRole('textbox', { name: 'Tags' }).fill('Ideas');
-	await form.getByRole('textbox', { name: 'Tags' }).press('Enter');
+	await form.getByRole('textbox', { name: 'New tag' }).fill('Ideas');
+	await form.getByRole('textbox', { name: 'New tag' }).press('Enter');
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(form).toBeHidden();
 	await expect.poll(async () => (await dataRows(request, 'notes')).map((r) => r.value.title)).toEqual(['Quick idea']);

@@ -4,6 +4,10 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+- The Draft agent button is as tall as the other buttons of the page header.
+
 ## [0.2.0] - 2026-12-20
 
 - Notes can keep Markdown files in the Graft's own folder, and a folder the user granted stays the default

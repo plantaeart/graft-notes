@@ -400,7 +400,7 @@
 <div class="notes">
 	<header class="top">
 		<div class="actions">
-			<DraftAgentButton {afe} {targets} focus={DraftKind.Note} />
+			<DraftAgentButton {afe} {targets} size="md" focus={DraftKind.Note} />
 			<BaseButton variant="secondary" icon="plus" disabled={readOnly} onclick={() => ((focusNewGroup = true), (groupsOpen = true))}>{afe.t('notes.groups.newName')}</BaseButton>
 			<BaseButton variant="primary" icon="file-text" disabled={readOnly || trashOpen} onclick={() => leaving(() => show(null))}>{afe.t('notes.new')}</BaseButton>
 		</div>

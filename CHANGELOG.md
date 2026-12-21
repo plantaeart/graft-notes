@@ -4,6 +4,10 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-21
+
+- The Add tag icon button is as tall as the New tag field beside it.
+
 ## [0.3.1] - 2026-12-21
 
 - The note form fits a 720px window without scrolling: the text area takes the free height, Group and Tags share a row, the new tag field is on one line with an Add tag icon, the place and trash buttons sit in the header row, and Copy to / Move to are in a More menu next to Delete. Needs an AFE that exports `BaseActionMenuButton`.

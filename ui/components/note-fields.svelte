@@ -166,11 +166,16 @@
 		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 		gap: 0.75rem;
 	}
-	.add,
 	.newgroup {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: end;
+		gap: 0.5rem;
+	}
+	/* The Add tag icon button is as tall as the field beside it. */
+	.add {
+		display: flex;
+		align-items: stretch;
 		gap: 0.5rem;
 	}
 	.newgroup .error {

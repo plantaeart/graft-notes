@@ -32,4 +32,4 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 - The agent skills, README and AGENTS follow places and the trash; refresh the afe-modules skill
 - Licence, code of conduct, contributing guide, PR template and a CI that checks the specs and runs the unit tests
 - Titled columns, notes in foldable group rows, a checked Manage groups list, + New group and saved tags in the note form, and the Draft agent told what exists
-- A version is now a git tag (`v0.2.0`): AFE installs and updates a Graft to a tag, and `afe graft release` creates the next one.
+- A version is now a git tag (`v0.2.0`): AFE installs and updates a Graft to a tag, and `afe graft publish` creates the next one.

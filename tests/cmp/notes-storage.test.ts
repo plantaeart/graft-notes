@@ -90,12 +90,14 @@ test('T-NOTES-CMP-006 a note is copied and moved to another place, and Rebuild c
 	await waitFor(() => expect(titles()).toEqual(['Beta', 'Alpha']));
 
 	await u.click(noteList().getByRole('button', { name: /Alpha/ }));
-	await u.click(button('Copy to'));
+	await u.click(button('More'));
+	await u.click(screen.getByRole('menuitem', { name: /^Copy to/ }));
 	await waitFor(() => expect(fake.toasts).toContain('Note copied'));
 	expect([...fake.folder.files.keys()].filter((f) => f.startsWith('alpha-'))).toHaveLength(1);
 	expect(titles().sort()).toEqual(['Alpha', 'Beta'], 'the original stays');
 
-	await u.click(button('Move to'));
+	await u.click(button('More'));
+	await u.click(screen.getByRole('menuitem', { name: /^Move to/ }));
 	await waitFor(() => expect(titles()).toEqual(['Beta']));
 	expect(fake.own.files.has('notes/alpha-a.md')).toBe(false);
 	expect([...fake.folder.files.keys()].filter((f) => f.startsWith('alpha-'))).toHaveLength(2);

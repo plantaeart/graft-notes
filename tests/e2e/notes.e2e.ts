@@ -123,8 +123,8 @@ test('T-NOTES-E2E-004 a note file in a granted folder is listed, an edit rewrite
 	expect(Object.keys(vaultFiles())).toEqual(['ideas.md']);
 
 	// Copied to Private: a note with a new id in the private place.
-	await pick(page, 'Other place', 'Private');
-	await page.getByRole('button', { name: 'Copy to', exact: true }).click();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Copy to Private' }).click();
 	await pick(page, 'Place', 'Private');
 	await expect(row(page, 'Vault idea')).toBeVisible();
 	await expect.poll(() => Object.keys(privateFiles())).toEqual([expect.stringMatching(/^notes\/vault-idea-n[a-z0-9]+\.md$/)]);
@@ -270,4 +270,28 @@ test('T-NOTES-E2E-006 the page does not scroll as a whole: the note list scrolls
 	expect(overflow.area).toBeLessThanOrEqual(1);
 	expect(overflow.doc).toBeLessThanOrEqual(1);
 	expect(overflow.listScrolls).toBe(true);
+});
+
+test('T-NOTES-E2E-007 the New note form fits a 720px window without scrolling; a 520px one scrolls with the last field clear of the footer', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await login(page);
+	await openNotes(page);
+	const scrolls = () =>
+		page.evaluate(() => {
+			const region = document.querySelector('[aria-label="Note editor"]') as HTMLElement;
+			const scroller = [...region.querySelectorAll('*')].find(
+				(e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY) && e.clientHeight > 100
+			) as HTMLElement;
+			return scroller.scrollHeight - scroller.clientHeight;
+		});
+	await expect(page.getByRole('textbox', { name: 'New tag' })).toBeVisible();
+	expect(await scrolls()).toBeLessThanOrEqual(1);
+
+	await page.setViewportSize({ width: 1280, height: 520 });
+	await expect.poll(scrolls).toBeGreaterThan(1);
+	const tag = page.getByRole('textbox', { name: 'New tag' });
+	await tag.scrollIntoViewIfNeeded();
+	const above = (await tag.boundingBox())!;
+	const footer = (await page.getByRole('button', { name: 'Save', exact: true }).boundingBox())!;
+	expect(above.y + above.height).toBeLessThanOrEqual(footer.y);
 });

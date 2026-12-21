@@ -4,6 +4,10 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
+- The note form fits a 720px window without scrolling: the text area takes the free height, Group and Tags share a row, the new tag field is on one line with an Add tag icon, the place and trash buttons sit in the header row, and Copy to / Move to are in a More menu next to Delete. Needs an AFE that exports `BaseActionMenuButton`.
+
 ## [0.3.0] - 2026-12-21
 
 - The page uses AFE's `layout: fill`: it no longer scrolls as a whole, the note list and the note form scroll inside their columns. Needs an AFE that knows `layout: fill`.

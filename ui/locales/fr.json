@@ -74,7 +74,7 @@
 		"place": {"label": "Emplacement", "private": "Privé", "fellBack": "Le dossier choisi n'est plus disponible en écriture : vos notes privées s'affichent.", "unreadable": "Ce dossier est illisible pour le moment ({cause}). Les notes de cet emplacement s'affichent en copie, en lecture seule."},
 		"mirror": {"failed": "La note est enregistrée, mais sa copie Markdown n'a pas pu être écrite : {error}", "missing": "{count} copies Markdown manquent ou sont périmées.", "rebuild": "Reconstruire les copies", "rebuilt": "{count} copies écrites"},
 		"trash": {"show": "Corbeille ({count})", "back": "Retour aux notes", "list": "Corbeille", "empty": "La corbeille est vide.", "moved": "Déplacée dans la corbeille", "restore": "Restaurer", "deleteForever": "Supprimer définitivement", "emptyAll": "Vider la corbeille", "purgeTitle": "Supprimer définitivement ?", "purgeBody": "{count} notes seront supprimées pour de bon, avec leurs fichiers. C'est irréversible."},
-		"transfer": {"to": "Autre emplacement", "copy": "Copier vers", "move": "Déplacer vers", "copied": "Note copiée", "moved": "Note déplacée"},
+		"transfer": {"copyTo": "Copier vers {place}", "moveTo": "Déplacer vers {place}", "more": "Plus", "moreMenu": "Plus d’actions", "copied": "Note copiée", "moved": "Note déplacée"},
 		"columns": {"notes": "Notes", "note": "Note", "notesLabel": "Liste des notes", "noteLabel": "Éditeur de note"},
 		"problems": {
 			"title": "{count} fichiers n’ont pas pu être utilisés",

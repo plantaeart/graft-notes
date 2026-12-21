@@ -26,6 +26,8 @@ tests:
   - T-NOTES-E2E-005
   - T-NOTES-CMP-011
   - T-NOTES-E2E-006
+  - T-NOTES-CMP-012
+  - T-NOTES-E2E-007
 ---
 
 ## Intent
@@ -43,6 +45,10 @@ The list was a flat column of notes and the editor under unlabelled controls. No
 - R7 The tag field shall be a multi-select of every saved tag (checked = on this note) and a **New tag** field with **Add tag**: a typed name that matches a saved tag, whatever the case, shall check that tag instead of adding a second one.
 - R8 When no note is open, the page shall show the New note form (empty), never a "Pick a note" message: on load, after Close, after Delete, after a note is moved to the trash or to another place.
 - R9 The page shall ask AFE for the `fill` layout (S-AFE-MOD-071): the page itself does not scroll, the note list and the note form each scroll inside their column.
+- R10 The note text area shall take the height the column has left (never under six lines): on a window tall enough for the whole form, the form does not scroll.
+- R11 The note form shall put Group and Tags side by side (stacked when the column is narrow), and the new-tag field with its icon button "Add tag" on one line under them, the chosen tags as chips after it; the old separate Add tag button row is gone.
+- R12 Copy to / Move to and their place picker shall be behind a "More" button next to Delete (an actions menu), not a row of the footer; the menu lists them only when another place exists.
+- R13 When the window is too short for the form (about 600px high or less), the column scrolls and its last field ends with room under it, never under the footer.
 
 ## Acceptance
 
@@ -55,6 +61,8 @@ The list was a flat column of notes and the editor under unlabelled controls. No
 - A7 (R1, R2, R4, R6) On AFE, When the user makes a group from Manage groups, then a note in a second new group made from the note form, Then both groups show as folded or open rows with their notes, and the notes survive a reload in the same rows. [T-NOTES-E2E-005]
 - A8 (R8) Given a fresh load, Then the Note column shows "New note" with empty Title and Note, no "Pick a note"; Given an open note, When Close is pressed, Then the New note form shows again. [T-NOTES-CMP-011]
 - A9 (R9) At 1280x720 with more notes than fit, the document and the main area do not scroll; the note list does. [T-NOTES-E2E-006]
+- A10 (R10, R11, R12) Given the open note form, Then the Group and Tags fields share a row, "New tag" and an "Add tag" icon button share the next one, there is no "Copy to" or "Move to" button until "More" is opened, and a typed tag plus Enter or the icon adds the same chip. [T-NOTES-CMP-012]
+- A11 (R10, R13) At 1280x720 a new note's form shows every field and the footer without scrolling its column; at 1280x520 it scrolls and "New tag" can be scrolled fully above the footer. [T-NOTES-E2E-007]
 
 ## Decisions
 

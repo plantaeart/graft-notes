@@ -189,3 +189,24 @@ test('T-NOTES-CMP-011 with no note open the page shows the empty New note form, 
 	expect(screen.getByRole('heading', { name: 'New note', level: 3 })).toBeTruthy();
 	expect((field('Title') as HTMLInputElement).value).toBe('');
 });
+
+test('T-NOTES-CMP-012 Group and Tags share a row, a typed tag is added by Enter or by the Add tag icon, and the footer has no Copy to / Move to row', async () => {
+	const fake = fakeAfe();
+	await seed(fake, library());
+	const u = user();
+	render(NotesPage, { afe: fake.afe });
+	await waitFor(() => expect(titles()).toHaveLength(4));
+	await u.click(noteList().getByText('Plan'));
+	const group = screen.getByRole('combobox', { name: 'Group' });
+	const tags = screen.getByRole('group', { name: 'Tags' });
+	expect(group.closest('.meta')).toBe(tags.closest('.meta'));
+	expect(group.closest('.meta')).not.toBeNull();
+	expect(screen.queryByRole('button', { name: 'Copy to' })).toBeNull();
+	expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+
+	await u.type(screen.getByRole('textbox', { name: 'New tag' }), 'alpha{Enter}');
+	await u.type(screen.getByRole('textbox', { name: 'New tag' }), 'beta');
+	await u.click(button('Add tag'));
+	const chips = within(screen.getByRole('list', { name: 'Tags of this note' }));
+	expect(chips.getAllByRole('listitem').map((li) => li.textContent?.trim())).toEqual(['alpha', 'beta']);
+});

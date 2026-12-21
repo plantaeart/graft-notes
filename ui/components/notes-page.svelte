@@ -143,7 +143,10 @@
 	$effect(() => {
 		open_()
 			.catch((err) => (failure = message(err)))
-			.finally(() => (loading = false));
+			.finally(() => {
+				loading = false;
+				if (!form) show(null);
+			});
 		const again = () => {
 			if (!saving) void refresh();
 		};
@@ -225,7 +228,7 @@
 		const id = form?.origin?.id;
 		if (!id) return;
 		if (await commit(trashNote(snapshot, id, new Date().toISOString()))) {
-			form = null;
+			show(null);
 			afe.toast(afe.t('notes.trash.moved'), { tone: 'success' });
 		}
 	}
@@ -247,7 +250,7 @@
 			snap = edit.snapshot;
 			changes.push(...edit.changes);
 		}
-		if (await commit({ snapshot: snap, changes }) && form?.origin && notes.some((n) => n.id === form!.origin!.id)) form = null;
+		if (await commit({ snapshot: snap, changes }) && form?.origin && notes.some((n) => n.id === form!.origin!.id)) show(null);
 	}
 
 	// Groups
@@ -288,7 +291,7 @@
 		if (await commit(deleteGroup(snapshot, pending.id, dropped ? GroupDelete.DeleteNotes : GroupDelete.Ungroup))) {
 			if (groupFilter === pending.id) groupFilter = ALL;
 			if (form?.groupId === pending.id) form.groupId = form.base.groupId = null;
-			if (dropped && form?.origin && !snapshot.notes.some((n) => n.id === form!.origin!.id)) form = null;
+			if (dropped && form?.origin && !snapshot.notes.some((n) => n.id === form!.origin!.id)) show(null);
 		}
 	}
 
@@ -343,7 +346,7 @@
 	function choose(next: string) {
 		if (next === place) return;
 		leaving(async () => {
-			form = null;
+			show(null);
 			trashOpen = false;
 			place = next;
 			groupFilter = tagFilter = ALL;
@@ -359,7 +362,7 @@
 			if (kind === 'copy') await store.copyTo(note, target);
 			else {
 				await store.moveTo(note, target);
-				form = null;
+				show(null);
 			}
 			await reload();
 			afe.toast(afe.t(kind === 'copy' ? 'notes.transfer.copied' : 'notes.transfer.moved'), { tone: 'success' });
@@ -513,8 +516,6 @@
 					{/if}
 					<NoteFields {afe} bind:value={form} groups={snapshot.groups} tags={snapshot.tags} creategroup={makeGroup} />
 					{#if dirty}<BaseBadge tone="warning">{afe.t('notes.editor.unsaved')}</BaseBadge>{/if}
-				{:else}
-					<p class="hint">{afe.t('notes.editor.none')}</p>
 				{/if}
 				{#snippet actions()}
 					{#if form}
@@ -522,7 +523,7 @@
 							<BaseButton variant="primary" loading={saving} disabled={readOnly} onclick={save}>{afe.t('notes.save')}</BaseButton>
 							<BaseButton variant="secondary" disabled={!form.origin || dirty || readOnly} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
 							<BaseButton variant="danger" disabled={!form.origin || readOnly} onclick={trash}>{afe.t('notes.delete')}</BaseButton>
-							<BaseButton variant="ghost" onclick={() => leaving(() => (form = null))}>{afe.t('notes.close')}</BaseButton>
+							<BaseButton variant="ghost" onclick={() => leaving(() => (show(null)))}>{afe.t('notes.close')}</BaseButton>
 						</div>
 						{#if form.origin && otherPlaces.length}
 							<div class="buttons">

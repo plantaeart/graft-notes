@@ -4,6 +4,10 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+- The Note column always shows the New note form when no note is open (on load and after Close, Delete or a move), instead of "Pick a note".
+
 ## [0.2.1] - 2026-12-21
 
 - The Draft agent button is as tall as the other buttons of the page header.

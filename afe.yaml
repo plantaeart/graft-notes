@@ -33,6 +33,7 @@ modules:
       en: Take, group, tag and search notes, with a trash, kept in AFE with a Markdown copy, or in a folder you choose
       fr: Prenez, groupez, étiquetez et cherchez des notes, avec une corbeille, gardées dans AFE avec une copie Markdown, ou dans un dossier de votre choix
     sidebar: notes-page # the Notes page
+    layout: fill # the page takes the height of the main area; its two columns scroll, not the page
     quick-tools: notes-new # the New note form on the home screen
 # Installed as an add-on (not the default Graft), only `modules:` and `description:` count; the other keys are ignored with a warning.
 # npm packages for the components: add package.json and commit its bun.lock (installed with scripts off; all files must stay inside this folder).

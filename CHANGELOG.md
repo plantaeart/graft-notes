@@ -4,6 +4,10 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+- The page uses AFE's `layout: fill`: it no longer scrolls as a whole, the note list and the note form scroll inside their columns. Needs an AFE that knows `layout: fill`.
+
 ## [0.2.2] - 2026-12-21
 
 - The Note column always shows the New note form when no note is open (on load and after Close, Delete or a move), instead of "Pick a note".

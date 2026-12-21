@@ -25,6 +25,7 @@ tests:
   - T-NOTES-CMP-010
   - T-NOTES-E2E-005
   - T-NOTES-CMP-011
+  - T-NOTES-E2E-006
 ---
 
 ## Intent
@@ -41,6 +42,7 @@ The list was a flat column of notes and the editor under unlabelled controls. No
 - R6 The group field of a note, in the page and in the Quick tool, shall end with a line **+ New group**. Choosing it shall show a row with a name field filled with `New group` (`New group 2` and so on while the name is taken) and **Create** and **Cancel**: Create shall make the group (R4's checks), choose it for the note and show a toast; Cancel shall bring back the previous choice. Nothing is written before Create.
 - R7 The tag field shall be a multi-select of every saved tag (checked = on this note) and a **New tag** field with **Add tag**: a typed name that matches a saved tag, whatever the case, shall check that tag instead of adding a second one.
 - R8 When no note is open, the page shall show the New note form (empty), never a "Pick a note" message: on load, after Close, after Delete, after a note is moved to the trash or to another place.
+- R9 The page shall ask AFE for the `fill` layout (S-AFE-MOD-071): the page itself does not scroll, the note list and the note form each scroll inside their column.
 
 ## Acceptance
 
@@ -52,6 +54,7 @@ The list was a flat column of notes and the editor under unlabelled controls. No
 - A6 (R7) Given saved tags `idea` and `work`, When the user opens the tag select, checks `idea`, types `Work` in New tag and presses Add tag, Then the note has `idea` and `work` once each and no tag was made twice. [T-NOTES-CMP-010]
 - A7 (R1, R2, R4, R6) On AFE, When the user makes a group from Manage groups, then a note in a second new group made from the note form, Then both groups show as folded or open rows with their notes, and the notes survive a reload in the same rows. [T-NOTES-E2E-005]
 - A8 (R8) Given a fresh load, Then the Note column shows "New note" with empty Title and Note, no "Pick a note"; Given an open note, When Close is pressed, Then the New note form shows again. [T-NOTES-CMP-011]
+- A9 (R9) At 1280x720 with more notes than fit, the document and the main area do not scroll; the note list does. [T-NOTES-E2E-006]
 
 ## Decisions
 

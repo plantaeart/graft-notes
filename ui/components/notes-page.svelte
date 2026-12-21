@@ -619,6 +619,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
+		height: 100%;
+		/* A window too short for the header and the columns scrolls here, never as a whole page. */
+		overflow-y: auto;
 		color: var(--afe-fg);
 	}
 	.top {
@@ -669,7 +672,7 @@
 	}
 	.boxed {
 		display: flex;
-		height: min(75vh, 48rem);
+		flex: 1;
 		min-height: 22rem;
 	}
 	.plain,

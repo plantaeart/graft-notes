@@ -249,3 +249,25 @@ async function httpData(request: APIRequestContext): Promise<Data> {
 		}
 	};
 }
+
+test('T-NOTES-E2E-006 the page does not scroll as a whole: the note list scrolls inside its column', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await login(page);
+	await openNotes(page);
+	for (let i = 1; i <= 12; i++) await createNote(page, `Note ${String(i).padStart(2, '0')}`, `body ${i}`);
+	const overflow = await page.evaluate(() => {
+		const area = document.querySelector('.scroll') as HTMLElement;
+		const column = document.querySelector('[aria-label="Note list"]') as HTMLElement;
+		const scroller = [column, ...column.querySelectorAll('*')].find(
+			(e) => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible'
+		);
+		return {
+			area: area.scrollHeight - area.clientHeight,
+			doc: document.documentElement.scrollHeight - innerHeight,
+			listScrolls: !!scroller
+		};
+	});
+	expect(overflow.area).toBeLessThanOrEqual(1);
+	expect(overflow.doc).toBeLessThanOrEqual(1);
+	expect(overflow.listScrolls).toBe(true);
+});

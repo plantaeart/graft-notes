@@ -174,3 +174,18 @@ test('T-NOTES-CMP-010 saved tags are picked from a list, and a typed tag that ma
 	expect(saved.find((n) => n.title === 'Tagged')?.tags).toEqual(['idea', 'work', 'garden']);
 	expect(fake.data.keys('tags')).toHaveLength(3);
 });
+
+test('T-NOTES-CMP-011 with no note open the page shows the empty New note form, on load and after Close', async () => {
+	const fake = fakeAfe();
+	await seed(fake, library());
+	const u = user();
+	render(NotesPage, { afe: fake.afe });
+	await waitFor(() => expect(titles()).toHaveLength(4));
+	await waitFor(() => expect(screen.getByRole('heading', { name: 'New note', level: 3 })).toBeTruthy());
+	expect(screen.queryByText(/Pick a note/)).toBeNull();
+	await u.click(noteList().getByText('Plan'));
+	expect(screen.getByRole('heading', { name: 'Edit note', level: 3 })).toBeTruthy();
+	await u.click(button('Close'));
+	expect(screen.getByRole('heading', { name: 'New note', level: 3 })).toBeTruthy();
+	expect((field('Title') as HTMLInputElement).value).toBe('');
+});

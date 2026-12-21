@@ -26,7 +26,6 @@
 			"tagsPlaceholder": "Choisir des étiquettes",
 			"create": "Nouvelle note",
 			"edit": "Modifier la note",
-			"none": "Choisissez une note, ou créez-en une nouvelle.",
 			"title": "Titre",
 			"titleHint": "Vide : la première ligne de la note",
 			"body": "Note",

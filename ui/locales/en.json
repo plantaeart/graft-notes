@@ -26,7 +26,6 @@
 			"tagsPlaceholder": "Pick saved tags",
 			"create": "New note",
 			"edit": "Edit note",
-			"none": "Pick a note, or create a new one.",
 			"title": "Title",
 			"titleHint": "Blank: the first line of the note",
 			"body": "Note",

@@ -7,6 +7,7 @@
 		BaseDialog,
 		BaseInput,
 		BaseRadioGroup,
+		BaseActionMenuButton,
 		BaseSelect,
 		DraftAgentButton,
 		ModalColumn,
@@ -355,6 +356,19 @@
 		});
 	}
 
+	/** The "More" menu of the open note: copy or move it to each other place (S-NOTES-004 R12). */
+	const moreItems = $derived(
+		otherPlaces.flatMap((p) => [
+			{ value: `copy:${p.value}`, name: afe.t('notes.transfer.copyTo', { place: p.label }), icon: 'copy' as const, disabled: dirty },
+			{ value: `move:${p.value}`, name: afe.t('notes.transfer.moveTo', { place: p.label }), icon: 'arrow-right' as const, disabled: dirty || readOnly }
+		])
+	);
+	function more(value: string) {
+		const [kind, id] = value.split(':', 2);
+		target = id;
+		void transfer(kind === 'move' ? 'move' : 'copy');
+	}
+
 	async function transfer(kind: 'copy' | 'move') {
 		const note = snapshot.notes.find((n) => n.id === form?.origin?.id);
 		if (!store || !note || !target) return;
@@ -402,6 +416,18 @@
 
 <div class="notes">
 	<header class="top">
+		<div class="storage" role="group" aria-label={afe.t('notes.place.label')}>
+			{#if places.length > 1}
+				<BaseSelect label={afe.t('notes.place.label')} options={places.map((p) => ({ value: p.id, label: p.label }))} bind:value={placeChoice} onchange={choose} />
+			{/if}
+			<BaseButton variant="secondary" icon="trash-2" onclick={() => (trashOpen = !trashOpen)}>
+				{trashOpen ? afe.t('notes.trash.back') : afe.t('notes.trash.show', { count: trashed.length })}
+			</BaseButton>
+			{#if place === PRIVATE_PLACE}
+				{#if missing}<span class="hint">{afe.t('notes.mirror.missing', { count: missing })}</span>{/if}
+				<BaseButton variant="secondary" onclick={rebuild}>{afe.t('notes.mirror.rebuild')}</BaseButton>
+			{/if}
+		</div>
 		<div class="actions">
 			<DraftAgentButton {afe} {targets} size="md" focus={DraftKind.Note} />
 			<BaseButton variant="secondary" icon="plus" disabled={readOnly} onclick={() => ((focusNewGroup = true), (groupsOpen = true))}>{afe.t('notes.groups.newName')}</BaseButton>
@@ -421,19 +447,6 @@
 			</ul>
 		</BaseAlert>
 	{/if}
-
-	<div class="storage" role="group" aria-label={afe.t('notes.place.label')}>
-		{#if places.length > 1}
-			<BaseSelect label={afe.t('notes.place.label')} options={places.map((p) => ({ value: p.id, label: p.label }))} bind:value={placeChoice} onchange={choose} />
-		{/if}
-		<BaseButton variant="secondary" icon="trash-2" onclick={() => (trashOpen = !trashOpen)}>
-			{trashOpen ? afe.t('notes.trash.back') : afe.t('notes.trash.show', { count: trashed.length })}
-		</BaseButton>
-		{#if place === PRIVATE_PLACE}
-			{#if missing}<span class="hint">{afe.t('notes.mirror.missing', { count: missing })}</span>{/if}
-			<BaseButton variant="secondary" onclick={rebuild}>{afe.t('notes.mirror.rebuild')}</BaseButton>
-		{/if}
-	</div>
 
 	<div class="boxed">
 		<ModalColumns>
@@ -510,12 +523,14 @@
 
 			<ModalColumn title={afe.t('notes.columns.note')} label={afe.t('notes.columns.noteLabel')} grow={1.4}>
 				{#if form}
+					<div class="noteform">
 					<h3>{form.origin ? afe.t('notes.editor.edit') : afe.t('notes.editor.create')}</h3>
 					{#if formErrors.length}
 						<BaseAlert tone="danger">{#each formErrors as error (error)}<p>{error}</p>{/each}</BaseAlert>
 					{/if}
-					<NoteFields {afe} bind:value={form} groups={snapshot.groups} tags={snapshot.tags} creategroup={makeGroup} />
+					<NoteFields {afe} bind:value={form} groups={snapshot.groups} tags={snapshot.tags} creategroup={makeGroup} stretch />
 					{#if dirty}<BaseBadge tone="warning">{afe.t('notes.editor.unsaved')}</BaseBadge>{/if}
+					</div>
 				{/if}
 				{#snippet actions()}
 					{#if form}
@@ -523,15 +538,17 @@
 							<BaseButton variant="primary" loading={saving} disabled={readOnly} onclick={save}>{afe.t('notes.save')}</BaseButton>
 							<BaseButton variant="secondary" disabled={!form.origin || dirty || readOnly} onclick={duplicate}>{afe.t('notes.duplicate')}</BaseButton>
 							<BaseButton variant="danger" disabled={!form.origin || readOnly} onclick={trash}>{afe.t('notes.delete')}</BaseButton>
+							{#if form.origin && otherPlaces.length}
+								<BaseActionMenuButton
+									size="md"
+									label={afe.t('notes.transfer.more')}
+									menuLabel={afe.t('notes.transfer.moreMenu')}
+									items={moreItems}
+									onselect={more}
+								/>
+							{/if}
 							<BaseButton variant="ghost" onclick={() => leaving(() => (show(null)))}>{afe.t('notes.close')}</BaseButton>
 						</div>
-						{#if form.origin && otherPlaces.length}
-							<div class="buttons">
-								<BaseSelect label={afe.t('notes.transfer.to')} options={otherPlaces} bind:value={target} />
-								<BaseButton variant="secondary" disabled={dirty} onclick={() => transfer('copy')}>{afe.t('notes.transfer.copy')}</BaseButton>
-								<BaseButton variant="secondary" disabled={dirty || readOnly} onclick={() => transfer('move')}>{afe.t('notes.transfer.move')}</BaseButton>
-							</div>
-						{/if}
 					{/if}
 				{/snippet}
 			</ModalColumn>
@@ -626,8 +643,8 @@
 	}
 	.top {
 		display: flex;
-		align-items: center;
-		justify-content: flex-end;
+		align-items: end;
+		justify-content: space-between;
 		gap: 1rem;
 		flex-wrap: wrap;
 	}
@@ -669,6 +686,14 @@
 		flex-wrap: wrap;
 		gap: 0.75rem;
 		align-items: end;
+	}
+	/* The form takes the column's height (its text area the rest); too short a column scrolls, with room under the last field (R13). */
+	.noteform {
+		display: flex;
+		flex: 1 0 auto;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding-bottom: 0.5rem;
 	}
 	.boxed {
 		display: flex;

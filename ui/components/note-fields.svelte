@@ -14,8 +14,10 @@
 		tags: string[];
 		/** Makes a group (checked here first): its id, or `null` when it could not be made. */
 		creategroup: (name: string) => Promise<string | null>;
+		/** The text area takes the height its column has left (the page); off, it grows with its text (the Quick tool). */
+		stretch?: boolean;
 	};
-	let { afe, value = $bindable(), groups, tags, creategroup }: Props = $props();
+	let { afe, value = $bindable(), groups, tags, creategroup, stretch = false }: Props = $props();
 
 	const NEW_GROUP = '__new__';
 	let tagText = $state('');
@@ -54,15 +56,19 @@
 </script>
 
 <div class="fields">
-	<BaseInput label={afe.t('notes.editor.title')} bind:value={value.title} placeholder={afe.t('notes.editor.titleHint')} />
-	<BaseTextarea
-		aria-label={afe.t('notes.editor.body')}
-		bind:value={value.body}
-		placeholder={afe.t('notes.editor.body')}
-		rows={8}
-		maxRows={24}
-		bordered
-	/>
+	<BaseInput aria-label={afe.t('notes.editor.title')} bind:value={value.title} placeholder={afe.t('notes.editor.titleHint')} />
+	<div class="body" class:stretch>
+		<BaseTextarea
+			aria-label={afe.t('notes.editor.body')}
+			bind:value={value.body}
+			placeholder={afe.t('notes.editor.body')}
+			rows={stretch ? 1 : 8}
+			maxRows={24}
+			grow={!stretch}
+			bordered
+		/>
+	</div>
+	<div class="meta">
 	<BaseSelect
 		label={afe.t('notes.editor.group')}
 		value={groupValue}
@@ -73,6 +79,14 @@
 		]}
 		onchange={pickGroup}
 	/>
+	<BaseMultiSelect
+		label={afe.t('notes.editor.tags')}
+		options={tagOptions}
+		value={value.tags}
+		placeholder={afe.t('notes.editor.tagsPlaceholder')}
+		onchange={(v: string[]) => (value.tags = uniqueTags(v))}
+	/>
+	</div>
 	{#if adding}
 		<div class="newgroup" role="group" aria-label={afe.t('notes.groups.newName')}>
 			<BaseInput
@@ -92,16 +106,9 @@
 		</div>
 	{/if}
 	<div class="tags">
-		<BaseMultiSelect
-			label={afe.t('notes.editor.tags')}
-			options={tagOptions}
-			value={value.tags}
-			placeholder={afe.t('notes.editor.tagsPlaceholder')}
-			onchange={(v: string[]) => (value.tags = uniqueTags(v))}
-		/>
 		<div class="add">
 			<BaseInput
-				label={afe.t('notes.editor.newTag')}
+				aria-label={afe.t('notes.editor.newTag')}
 				bind:value={tagText}
 				placeholder={afe.t('notes.editor.tagHint')}
 				onkeydown={(e: KeyboardEvent) => {
@@ -111,7 +118,7 @@
 					}
 				}}
 			/>
-			<BaseButton variant="secondary" disabled={!normalizeTag(tagText)} onclick={addTag}>{afe.t('notes.editor.addTag')}</BaseButton>
+			<BaseButton variant="secondary" icon="plus" label={afe.t('notes.editor.addTag')} disabled={!normalizeTag(tagText)} onclick={addTag} />
 		</div>
 		{#if value.tags.length}
 			<ul class="chips" aria-label={afe.t('notes.editor.tagList')}>
@@ -138,6 +145,25 @@
 	.tags {
 		display: flex;
 		flex-direction: column;
+		gap: 0.6rem;
+	}
+	/* The note page's column gives the form the height left: the text area takes it (S-NOTES-004 R10). */
+	.fields {
+		flex: 1;
+	}
+	.body.stretch {
+		display: flex;
+		flex: 1;
+		min-height: 8rem;
+	}
+	.body.stretch :global(textarea) {
+		flex: 1;
+		min-height: 0;
+	}
+	/* Group and Tags share a row; a narrow column stacks them (R11). */
+	.meta {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 		gap: 0.75rem;
 	}
 	.add,

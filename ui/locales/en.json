@@ -74,7 +74,7 @@
 		"place": {"label": "Place", "private": "Private", "fellBack": "The folder you chose is no longer available for writing: your private notes are shown.", "unreadable": "This folder cannot be read now ({cause}). Your notes of this place show as a read-only copy."},
 		"mirror": {"failed": "The note is saved, but its Markdown copy could not be written: {error}", "missing": "{count} Markdown copies are missing or out of date.", "rebuild": "Rebuild copies", "rebuilt": "{count} copies written"},
 		"trash": {"show": "Trash ({count})", "back": "Back to notes", "list": "Trash", "empty": "The trash is empty.", "moved": "Moved to the trash", "restore": "Restore", "deleteForever": "Delete permanently", "emptyAll": "Empty trash", "purgeTitle": "Delete permanently?", "purgeBody": "{count} notes will be removed for good, with their files. This cannot be undone."},
-		"transfer": {"to": "Other place", "copy": "Copy to", "move": "Move to", "copied": "Note copied", "moved": "Note moved"},
+		"transfer": {"copyTo": "Copy to {place}", "moveTo": "Move to {place}", "more": "More", "moreMenu": "More actions", "copied": "Note copied", "moved": "Note moved"},
 		"columns": {"notes": "Notes", "note": "Note", "notesLabel": "Note list", "noteLabel": "Note editor"},
 		"problems": {
 			"title": "{count} files could not be used",

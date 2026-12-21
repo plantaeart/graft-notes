@@ -13,6 +13,7 @@ export { default as ModalColumn } from '@afe-lib/components/base/layout/ModalCol
 export { default as ModalColumns } from '@afe-lib/components/base/layout/ModalColumns.svelte';
 export { default as ModalRow } from '@afe-lib/components/base/layout/ModalRow.svelte';
 export { default as ModalRows } from '@afe-lib/components/base/layout/ModalRows.svelte';
+export { default as BaseActionMenuButton } from './stubs/BaseActionMenuButton.svelte';
 export { default as BaseMultiSelect } from './stubs/BaseMultiSelect.svelte';
 export { default as BaseSelect } from './stubs/BaseSelect.svelte';
 export { default as DraftAgentButton } from './stubs/DraftAgentButton.svelte';

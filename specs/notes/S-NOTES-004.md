@@ -46,7 +46,7 @@ The list was a flat column of notes and the editor under unlabelled controls. No
 - R8 When no note is open, the page shall show the New note form (empty), never a "Pick a note" message: on load, after Close, after Delete, after a note is moved to the trash or to another place.
 - R9 The page shall ask AFE for the `fill` layout (S-AFE-MOD-071): the page itself does not scroll, the note list and the note form each scroll inside their column.
 - R10 The note text area shall take the height the column has left (never under six lines): on a window tall enough for the whole form, the form does not scroll.
-- R11 The note form shall put Group and Tags side by side (stacked when the column is narrow), and the new-tag field with its icon button "Add tag" on one line under them, the chosen tags as chips after it; the old separate Add tag button row is gone.
+- R11 The note form shall put Group and Tags side by side (stacked when the column is narrow), and the new-tag field with its icon button "Add tag" on one line under them, the chosen tags as chips after it; the Add tag button is as tall as the field beside it; the old separate Add tag button row is gone.
 - R12 Copy to / Move to and their place picker shall be behind a "More" button next to Delete (an actions menu), not a row of the footer; the menu lists them only when another place exists.
 - R13 When the window is too short for the form (about 600px high or less), the column scrolls and its last field ends with room under it, never under the footer.
 

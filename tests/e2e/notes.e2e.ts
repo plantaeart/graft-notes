@@ -286,6 +286,12 @@ test('T-NOTES-E2E-007 the New note form fits a 720px window without scrolling; a
 		});
 	await expect(page.getByRole('textbox', { name: 'New tag' })).toBeVisible();
 	expect(await scrolls()).toBeLessThanOrEqual(1);
+	// The Add tag icon button is as tall as the field beside it.
+	const heights = await Promise.all([
+		page.getByRole('textbox', { name: 'New tag' }).boundingBox(),
+		page.getByRole('button', { name: 'Add tag' }).boundingBox()
+	]);
+	expect(heights[1]!.height).toBeCloseTo(heights[0]!.height, 0);
 
 	await page.setViewportSize({ width: 1280, height: 520 });
 	await expect.poll(scrolls).toBeGreaterThan(1);

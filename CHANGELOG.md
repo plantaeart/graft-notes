@@ -4,6 +4,11 @@ All notable changes to this Graft. Versions are git tags (`v1.2.3`), newest sect
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-26
+
+- A new `afe-graft-security` skill says how to write a Graft that passes AFE's safety check
+- The skills helper runs the skills CLI at an exact version
+
 ## [0.3.2] - 2026-12-21
 
 - The Add tag icon button is as tall as the New tag field beside it.
